@@ -30,6 +30,12 @@
 #define UART_TX_PIN 43
 #define UART_RX_PIN 44
 
+// Optional local first-boot defaults. Copy secrets.example.h to secrets.h
+// (git-ignored) to provide credentials without committing them.
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
+
 // Network.
 #ifndef WIFI_SSID
 #define WIFI_SSID ""

@@ -59,6 +59,25 @@ npm run build
 
 `npm run build` runs TypeScript checking and writes the compiled dashboard to `data/`.
 
+### Local credentials
+
+Never put WiFi credentials in tracked files. The normal path is to provision the device through the setup AP or console; settings are stored in NVS on the device.
+
+For first-boot defaults on a local device, copy the example header and fill it in:
+
+```bash
+cp src/app/secrets.example.h src/app/secrets.h
+```
+
+`src/app/secrets.h` is git-ignored. The values are used only when the corresponding NVS setting is empty, so saved settings always win. To fall back to the header after saving credentials, run `wifi clear` and reboot. Run a clean build after creating or editing the header:
+
+```bash
+pio run -t clean
+pio run
+```
+
+The header values are compiled into the firmware image. Do not distribute builds made with real credentials. Run `python tools/check_secrets.py` before committing; it rejects non-empty WiFi credentials and tracked secret files.
+
 ### Previewing the dashboard without hardware
 
 The dashboard has a development-only mock controller with realistic telemetry, SSE updates and working controls:
@@ -86,6 +105,7 @@ pio test -e native
 pio run -e esp32s3_n8r2
 pio run -e esp32s3_n16r8
 python tools/check_webui.py
+python tools/check_secrets.py
 ```
 
 The native environment tests the pure control core: thermistor conversion/filtering, safety and thermal-runaway latches, telemetry ring behavior, settings validation, UART frame bytes and LED pattern selection. It has no Arduino dependency.
@@ -162,4 +182,4 @@ Version 1 of the firmware is preserved on the `v1-working` tag. `dev` is the pre
 
 ## Migrating from v1
 
-Version 1 stored settings in `/config.json` on LittleFS. Version 2 stores them in NVS and does not read the old file. After flashing v2, configure WiFi through the setup AP or console and re-enter PID gains, calibration and limits. The old file is left untouched on the filesystem but is unused.
+Version 1 stored settings in `/config.json` on LittleFS. Version 2 stores them in NVS and does not read the old file. After flashing v2, configure WiFi through the setup AP or console and re-enter PID gains, calibration and limits. The old file is left untouched on the filesystem but is unused. Delete any remaining `data/config.json` from the repository working tree; it is git-ignored, may contain the old WiFi password, and is not part of the v2 dashboard.

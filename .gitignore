@@ -51,7 +51,11 @@ matlab/simulink/*.slxc
 matlab/simulink/slprj/
 slprj/
 
-# Device configuration (may contain WiFi credentials)
+# Local credentials (never commit)
+/src/app/secrets.h
+/secrets.ini
+/.env
+/.env.*
 data/config.json
 
 # Firmware / generic build outputs

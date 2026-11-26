@@ -38,7 +38,7 @@ The telemetry ring is a fixed 1200-sample buffer (300 s at 4 Hz). A short `portM
 
 1. USB CDC, UART1 at 921600 baud, logger.
 2. Mount NVS settings namespace and load the versioned settings blob.
-3. Apply compile-time WiFi/hostname defaults when nothing is stored.
+3. Apply compile-time WiFi/hostname defaults from the optional, git-ignored `src/app/secrets.h` when nothing is stored.
 4. Create command and state queues.
 5. Initialize the NTC ADC, LEDC heater, PID, telemetry ring, status LED and WiFi.
 6. Start the HTTP/SSE server and mount LittleFS for the dashboard.
