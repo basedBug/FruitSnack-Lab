@@ -147,7 +147,7 @@ export class DashboardView {
       this.spInput.value = target.toFixed(0);
       this.spSlider.value = target.toFixed(0);
       updateRangeFill(this.spSlider, target);
-      void this.sendSetpoint(target, false);
+      void this.sendSetpoint(target);
     });
 
     this.spSlider.addEventListener('input', () => {
@@ -182,7 +182,7 @@ export class DashboardView {
       this.manualInput.value = duty.toFixed(0);
       this.manualSlider.value = duty.toFixed(0);
       updateRangeFill(this.manualSlider, duty);
-      void this.sendManual(duty, false);
+      void this.sendManual(duty);
     });
 
     this.manualSlider.addEventListener('input', () => {
@@ -211,7 +211,7 @@ export class DashboardView {
     if (this.setpointTimer !== null) window.clearTimeout(this.setpointTimer);
     this.setpointTimer = window.setTimeout(() => {
       this.setpointTimer = null;
-      void this.sendSetpoint(value, true);
+      void this.sendSetpoint(value);
     }, 200);
   }
 
@@ -219,7 +219,7 @@ export class DashboardView {
     if (this.manualTimer !== null) window.clearTimeout(this.manualTimer);
     this.manualTimer = window.setTimeout(() => {
       this.manualTimer = null;
-      void this.sendManual(value, true);
+      void this.sendManual(value);
     }, 200);
   }
 
@@ -230,14 +230,13 @@ export class DashboardView {
     this.spInput.value = value.toFixed(0);
     this.spSlider.value = value.toFixed(0);
     updateRangeFill(this.spSlider, value);
-    void this.sendSetpoint(value, false);
+    void this.sendSetpoint(value);
   }
 
-  private async sendSetpoint(value: number, silent: boolean): Promise<void> {
+  private async sendSetpoint(value: number): Promise<void> {
     try {
       const reply = await api.postSetpoint(value);
       if (!reply.ok) throw new Error(reply.text || 'setpoint rejected');
-      if (!silent) toast(reply.text || `setpoint = ${value.toFixed(1)} °C`, 'success');
     } catch (error) {
       this.restoreSetpoint();
       toast(errorText(error), 'error');
@@ -248,18 +247,16 @@ export class DashboardView {
     try {
       const reply = await api.postMode(mode);
       if (!reply.ok) throw new Error(reply.text || 'mode rejected');
-      toast(reply.text || `mode = ${mode}`, 'success');
     } catch (error) {
       toast(errorText(error), 'error');
       if (this.state) this.renderState(this.state);
     }
   }
 
-  private async sendManual(value: number, silent: boolean): Promise<void> {
+  private async sendManual(value: number): Promise<void> {
     try {
       const reply = await api.postManual(value);
       if (!reply.ok) throw new Error(reply.text || 'manual duty rejected');
-      if (!silent) toast(reply.text || `manual duty = ${value.toFixed(1)} %`, 'success');
     } catch (error) {
       this.restoreManual();
       toast(errorText(error), 'error');
