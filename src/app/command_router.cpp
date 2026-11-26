@@ -18,13 +18,13 @@ const char *kHelp =
     "  set <c> | sp <c>           set setpoint\n"
     "  mode off|pid|manual        select control mode\n"
     "  manual <pct> | duty <pct>  open-loop duty\n"
-    "  pid [kp ki kd]             show or set PID gains\n"
+    "  pid [kp ki kd]             show or apply PID gains\n"
     "  config                     show persisted settings\n"
     "  config set <key> <value>   update a setting\n"
     "  sensor                     ADC and NTC diagnostics\n"
     "  graph [n]                  recent telemetry CSV\n"
     "  clear                      clear telemetry history\n"
-    "  save                       persist settings now\n"
+    "  save                       persist settings and active gains\n"
     "  wifi status|set|clear|reconnect\n"
     "  info                       firmware and network info\n"
     "  reboot                     restart the controller";
@@ -299,8 +299,7 @@ CommandReply CommandRouter::cmdPid(const String *args, int count) {
     reply.text = "command queue full";
     return reply;
   }
-  settings_->update(settings);
-  reply.text = "pid gains updated";
+  reply.text = "pid gains applied (not saved)";
   return reply;
 }
 
@@ -354,9 +353,16 @@ CommandReply CommandRouter::cmdConfig(const String *args, int count) {
   }
 
   core::sanitizeSettings(settings);
+
+  // Keep live gains when this change is unrelated to tuning. They are only
+  // persisted through an explicit gains save or the `save` command.
+  const bool gainKey = key == "kp" || key == "ki" || key == "kd";
+  core::Settings applied = settings;
+  if (!gainKey && stateProvider_) applied.gains = stateProvider_().gains;
+
   Command command;
   command.type = Command::Type::ApplySettings;
-  command.settings = settings;
+  command.settings = applied;
   if (!enqueue(command)) {
     reply.ok = false;
     reply.text = "command queue full";
@@ -418,6 +424,10 @@ CommandReply CommandRouter::cmdClear(const String *, int) {
 
 CommandReply CommandRouter::cmdSave(const String *, int) {
   CommandReply reply;
+  core::Settings settings = settings_->current();
+  if (stateProvider_) settings.gains = stateProvider_().gains;
+  core::sanitizeSettings(settings);
+  settings_->update(settings);
   reply.ok = settings_->saveNow();
   reply.text = reply.ok ? "settings saved" : "settings save failed";
   return reply;

@@ -87,7 +87,7 @@ The I/O task is the only SSE producer. The control task never calls into the web
 
 ## Settings
 
-`SettingsStore` uses the Arduino `Preferences` NVS API under the `fruitsnack` namespace and a single `settings` blob. The blob begins with a version field. Missing or invalid data falls back to `core::defaultSettings()`. Changes are debounced by 2 s before writing; `save` forces an immediate write.
+`SettingsStore` uses the Arduino `Preferences` NVS API under the `fruitsnack` namespace and a single `settings` blob. The blob begins with a version field. Missing or invalid data falls back to `core::defaultSettings()`. Changes are debounced by 2 s before writing; `save` forces an immediate write. PID gains are applied to the running controller without touching NVS until an explicit `persist` gains save or the console `save` command.
 
 Persisted values: hostname, WiFi credentials, setpoint, max temperature, output limit, sensor offset, NTC pull-up and PID gains. Mode is not persisted; the device boots off.
 

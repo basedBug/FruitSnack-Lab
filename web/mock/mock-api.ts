@@ -234,6 +234,9 @@ class Simulator {
   kp = 8;
   ki = 0.2;
   kd = 40;
+  savedKp = 8;
+  savedKi = 0.2;
+  savedKd = 40;
   manualDuty = 42;
 
   temperature: number | null = 187.4;
@@ -474,9 +477,9 @@ class Simulator {
       outputLimit: this.outputLimit,
       sensorOffset: this.sensorOffset,
       ntcPullupOhms: this.ntcPullupOhms,
-      kp: this.kp,
-      ki: this.ki,
-      kd: this.kd,
+      kp: this.savedKp,
+      ki: this.savedKi,
+      kd: this.savedKd,
     };
   }
 
@@ -546,11 +549,18 @@ class Simulator {
     return this.manualDuty;
   }
 
-  setPid(kp: number, ki: number, kd: number): void {
+  setPid(kp: number, ki: number, kd: number, persist = false): void {
     this.kp = kp;
     this.ki = ki;
     this.kd = kd;
-    this.addLog('ok', `pid = ${kp} / ${ki} / ${kd}`);
+    if (persist) {
+      this.savedKp = kp;
+      this.savedKi = ki;
+      this.savedKd = kd;
+      this.addLog('ok', `pid gains saved: ${kp} / ${ki} / ${kd}`);
+    } else {
+      this.addLog('info', `pid gains applied (not saved): ${kp} / ${ki} / ${kd}`);
+    }
   }
 
   patchConfig(patch: Partial<Config>): void {
@@ -559,6 +569,18 @@ class Simulator {
     if (typeof patch.sensorOffset === 'number') this.sensorOffset = patch.sensorOffset;
     if (typeof patch.ntcPullupOhms === 'number') this.ntcPullupOhms = patch.ntcPullupOhms;
     if (typeof patch.setpoint === 'number') this.setpoint = patch.setpoint;
+    if (typeof patch.kp === 'number') {
+      this.kp = patch.kp;
+      this.savedKp = patch.kp;
+    }
+    if (typeof patch.ki === 'number') {
+      this.ki = patch.ki;
+      this.savedKi = patch.ki;
+    }
+    if (typeof patch.kd === 'number') {
+      this.kd = patch.kd;
+      this.savedKd = patch.kd;
+    }
     this.addLog('ok', 'configuration saved');
   }
 
@@ -572,6 +594,9 @@ class Simulator {
     this.mode = 'off';
     this.fault = 'none';
     this.phase = 'off';
+    this.kp = this.savedKp;
+    this.ki = this.savedKi;
+    this.kd = this.savedKd;
     this.samples = [];
     this.seedLogs();
     this.addLog('warn', 'mock reboot requested');
@@ -743,8 +768,12 @@ async function handleApi(
         json(res, 400, { error: 'kp, ki and kd required' });
         return;
       }
-      sim.setPid(kp, ki, kd);
-      json(res, 200, { ok: true, text: 'PID gains updated' });
+      const persist = body.persist === true;
+      sim.setPid(kp, ki, kd, persist);
+      json(res, 200, {
+        ok: true,
+        text: persist ? 'pid gains saved' : 'pid gains applied (not saved)',
+      });
       return;
     }
     if (url.pathname === '/api/config') {

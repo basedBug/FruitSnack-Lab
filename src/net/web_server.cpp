@@ -189,22 +189,29 @@ void WebServer::handleConfigGet(AsyncWebServerRequest *request) {
 
 void WebServer::handleConfigPost(AsyncWebServerRequest *request,
                                  JsonVariant &json) {
-  core::Settings settings = settings_->current();
+  core::Settings stored = settings_->current();
   String error;
-  if (!api::applyJsonToSettings(json, settings, error)) {
+  if (!api::applyJsonToSettings(json, stored, error)) {
     sendError(request, 400, error);
     return;
   }
 
+  // A limits or calibration save must not revert gains that were applied
+  // live but not persisted yet. Only an explicit gain patch replaces them.
+  const bool patchGains = !json["kp"].isNull() || !json["ki"].isNull() ||
+                          !json["kd"].isNull();
+  core::Settings applied = stored;
+  if (!patchGains && stateProvider_) applied.gains = stateProvider_().gains;
+
   Command command;
   command.type = Command::Type::ApplySettings;
-  command.settings = settings;
+  command.settings = applied;
   if (!enqueue(command)) {
     sendError(request, 503, "command queue full");
     return;
   }
 
-  settings_->update(settings);
+  settings_->update(stored);
   JsonDocument doc;
   doc["ok"] = true;
   sendJson(request, 200, doc);
@@ -354,6 +361,7 @@ void WebServer::handlePid(AsyncWebServerRequest *request, JsonVariant &json) {
     sendError(request, 400, "missing kp, ki or kd");
     return;
   }
+  const bool persist = json["persist"] | false;
   const String command = "pid " + String(json["kp"].as<float>(), 4) + " " +
                          String(json["ki"].as<float>(), 4) + " " +
                          String(json["kd"].as<float>(), 4);
@@ -362,9 +370,23 @@ void WebServer::handlePid(AsyncWebServerRequest *request, JsonVariant &json) {
     sendError(request, 400, reply.text);
     return;
   }
+
+  if (persist) {
+    core::Settings settings = settings_->current();
+    settings.gains.kp = json["kp"].as<float>();
+    settings.gains.ki = json["ki"].as<float>();
+    settings.gains.kd = json["kd"].as<float>();
+    core::sanitizeSettings(settings);
+    settings_->update(settings);
+    if (!settings_->saveNow()) {
+      sendError(request, 500, "gains applied but NVS save failed");
+      return;
+    }
+  }
+
   JsonDocument doc;
   doc["ok"] = true;
-  doc["text"] = reply.text;
+  doc["text"] = persist ? "pid gains saved" : reply.text;
   sendJson(request, 200, doc);
 }
 

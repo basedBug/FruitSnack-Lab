@@ -100,7 +100,7 @@ The dashboard has two views:
 - **Dashboard** — large temperature readout, thermal rail, setpoint and mode controls, manual duty, always-visible heater-off action, fault strip, temperature history and telemetry.
 - **Console** — live logs, command input, history, quick commands.
 
-The **Advanced** drawer contains PID gains, safety limits, sensor calibration, device information, raw state and reboot. The WS2812 mirrors the machine state physically; see the LED table in `docs/hardware.md`.
+The **Advanced** drawer contains PID gains, safety limits, sensor calibration, device information, raw state and reboot. PID gains can be applied live for tuning and saved to NVS separately; limits and calibration saves keep the active gains. The WS2812 mirrors the machine state physically; see the LED table in `docs/hardware.md`.
 
 The API is REST for writes and Server-Sent Events for live state, samples and logs. There is no authentication; run the device on a trusted network. See [`docs/api.md`](docs/api.md) for the endpoint and payload reference.
 

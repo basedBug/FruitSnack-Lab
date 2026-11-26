@@ -68,7 +68,7 @@ Base URL: `http://<device>/`. All request and response bodies are JSON. There is
 }
 ```
 
-The WiFi password is never returned.
+The WiFi password is never returned. `kp`, `ki` and `kd` are the persisted gains; `/api/state` reports the gains currently used by the controller.
 
 `POST /api/config` accepts any subset of the same numeric keys plus `hostname`, `wifiSsid` and `wifiPassword`. The merged settings are validated and stored in NVS. A WiFi credential change is applied by the I/O task and may drop the current connection.
 
@@ -79,11 +79,13 @@ The WiFi password is never returned.
 | `POST /api/setpoint` | `{"value": 200}` | Clamped to `0..maxTemperature` |
 | `POST /api/mode` | `{"mode": "off"}` | `off`, `pid`, `manual`; refuses heating while faulted |
 | `POST /api/manual` | `{"duty": 50}` | 0–100 % |
-| `POST /api/pid` | `{"kp": 8, "ki": 0.2, "kd": 40}` | Non-negative gains |
+| `POST /api/pid` | `{"kp": 8, "ki": 0.2, "kd": 40, "persist": false}` | Applies gains live; `persist: true` also writes them to NVS |
 | `POST /api/console` | `{"command": "status"}` | Returns `{"ok":true,"text":"..."}` |
 | `POST /api/reboot` | `{}` | Switches the heater off first, then restarts |
 
 Errors use the HTTP status and `{"ok":false,"error":"..."}`.
+
+`POST /api/pid` changes only the running PID by default. Use `"persist": true` or the console `save` command to keep the active gains across reboots. Saving safety limits or sensor calibration preserves applied-but-unsaved gains; it does not persist them.
 
 ## History
 

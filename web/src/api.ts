@@ -57,8 +57,8 @@ export const api = {
   postSetpoint: (value: number) => post<{ ok: boolean; text: string }>('/api/setpoint', { value }),
   postMode: (mode: string) => post<{ ok: boolean; text: string }>('/api/mode', { mode }),
   postManual: (duty: number) => post<{ ok: boolean; text: string }>('/api/manual', { duty }),
-  postPid: (kp: number, ki: number, kd: number) =>
-    post<{ ok: boolean; text: string }>('/api/pid', { kp, ki, kd }),
+  postPid: (kp: number, ki: number, kd: number, persist = false) =>
+    post<{ ok: boolean; text: string }>('/api/pid', { kp, ki, kd, persist }),
   postConfig: (patch: Partial<Config>) => post<{ ok: boolean }>('/api/config', patch),
   postConsole: (command: string) =>
     post<{ ok: boolean; text: string }>('/api/console', { command }),
