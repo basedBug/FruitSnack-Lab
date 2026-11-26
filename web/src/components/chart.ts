@@ -12,10 +12,24 @@ const COLORS = {
   output: '#6ea8fe',
 };
 
+function reading(value: number | null | undefined, digits: number, unit: string): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
+  return `${value.toFixed(digits)} ${unit}`;
+}
+
+interface Tooltip {
+  root: HTMLElement;
+  time: HTMLElement;
+  temperature: HTMLElement;
+  setpoint: HTMLElement;
+  output: HTMLElement;
+}
+
 export class ChartView {
   private el: HTMLElement | null = null;
   private empty: HTMLElement | null = null;
   private plot: uPlot | null = null;
+  private tip: Tooltip | null = null;
   private samples: Sample[] = [];
   private windowSeconds = 60;
   private maxTemperature = 350;
@@ -26,6 +40,7 @@ export class ChartView {
     this.el = el;
     this.empty = empty;
     this.plot = new uPlot(this.options(), this.emptyData(), el);
+    this.buildTooltip(el.parentElement);
     this.resize();
 
     const observer = new ResizeObserver(() => this.resize());
@@ -46,6 +61,7 @@ export class ChartView {
 
   setWindow(seconds: number): void {
     this.windowSeconds = seconds;
+    this.hideTooltip();
     this.draw();
   }
 
@@ -55,6 +71,106 @@ export class ChartView {
     const height = Math.max(180, Math.round(this.el.clientHeight || 240));
     if (width < 2) return;
     this.plot.setSize({ width, height });
+  }
+
+  private buildTooltip(host: HTMLElement | null): void {
+    if (!host) return;
+
+    const root = document.createElement('div');
+    root.className = 'chart-tooltip';
+    root.setAttribute('aria-hidden', 'true');
+
+    const time = document.createElement('div');
+    time.className = 'tip-time';
+    time.textContent = '--:--';
+    root.append(time);
+
+    const addRow = (label: string, dotClass: string): HTMLElement => {
+      const row = document.createElement('div');
+      row.className = 'tip-row';
+
+      const dot = document.createElement('i');
+      dot.className = `tip-dot ${dotClass}`;
+      const name = document.createElement('span');
+      name.className = 'tip-label';
+      name.textContent = label;
+      const value = document.createElement('span');
+      value.className = 'tip-value';
+      value.textContent = '--';
+
+      row.append(dot, name, value);
+      root.append(row);
+      return value;
+    };
+
+    const temperature = addRow('Temp', 'tip-dot-temp');
+    const setpoint = addRow('Set', 'tip-dot-sp');
+    const output = addRow('Out', 'tip-dot-out');
+
+    host.append(root);
+    this.tip = { root, time, temperature, setpoint, output };
+  }
+
+  private hideTooltip(): void {
+    this.tip?.root.classList.remove('is-visible');
+  }
+
+  private syncTooltip(): void {
+    const plot = this.plot;
+    const tip = this.tip;
+    if (!plot || !tip) return;
+
+    const { idx, left, top } = plot.cursor;
+    if (typeof idx !== 'number' || typeof left !== 'number' || typeof top !== 'number' || idx < 0 || left < 0) {
+      this.hideTooltip();
+      return;
+    }
+
+    const time = plot.data[0]?.[idx];
+    if (typeof time !== 'number') {
+      this.hideTooltip();
+      return;
+    }
+
+    tip.time.textContent = clock(time * 1000);
+    tip.temperature.textContent = reading(plot.data[1]?.[idx], 1, '°C');
+    tip.setpoint.textContent = reading(plot.data[2]?.[idx], 1, '°C');
+    tip.output.textContent = reading(plot.data[3]?.[idx], 0, '%');
+
+    this.positionTooltip(left, top);
+    tip.root.classList.add('is-visible');
+  }
+
+  private positionTooltip(left: number, top: number): void {
+    const plot = this.plot;
+    const tip = this.tip;
+    const host = this.el?.parentElement;
+    if (!plot || !tip || !host) return;
+
+    const over = plot.over.getBoundingClientRect();
+    const box = host.getBoundingClientRect();
+    const width = tip.root.offsetWidth;
+    const height = tip.root.offsetHeight;
+    const gap = 14;
+    const edge = 4;
+
+    const plotLeft = over.left - box.left;
+    const plotTop = over.top - box.top;
+    const x = plotLeft + left;
+    const y = plotTop + top;
+
+    let tipLeft = x + gap;
+    if (tipLeft + width > box.width - edge) tipLeft = x - width - gap;
+    tipLeft = Math.max(edge, Math.min(tipLeft, box.width - width - edge));
+
+    const minTop = plotTop + edge;
+    const maxTop = plotTop + over.height - height - edge;
+    let tipTop = y - height - gap;
+    if (tipTop < minTop) tipTop = y + gap;
+    tipTop = Math.max(minTop, Math.min(tipTop, maxTop));
+
+    tip.root.style.left = `${Math.round(tipLeft)}px`;
+    tip.root.style.top = `${Math.round(tipTop)}px`;
   }
 
   private emptyData(): uPlot.AlignedData {
@@ -67,6 +183,7 @@ export class ChartView {
     if (this.samples.length < 2) {
       this.xMin = 0;
       this.xMax = this.windowSeconds;
+      this.hideTooltip();
       this.plot.setData(this.emptyData());
       if (this.empty) this.empty.hidden = false;
       return;
@@ -93,8 +210,13 @@ export class ChartView {
       padding: [10, 8, 2, 2],
       legend: { show: false },
       cursor: {
-        drag: { x: true, y: false },
+        x: true,
+        y: false,
+        drag: { x: false, y: false },
         points: { size: 5, width: 1 },
+      },
+      hooks: {
+        setCursor: [() => this.syncTooltip()],
       },
       scales: {
         x: { time: false, range: () => [this.xMin, this.xMax] },

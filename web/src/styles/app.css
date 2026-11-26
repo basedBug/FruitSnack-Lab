@@ -1094,6 +1094,87 @@ body.has-fault .safety-state {
   background: linear-gradient(90deg, transparent, var(--line-strong), transparent);
 }
 
+.chart-tooltip {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  top: 0;
+  min-width: 126px;
+  padding: 8px 10px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  background: rgba(13, 15, 19, 0.94);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(10px);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(2px);
+  transition:
+    opacity 90ms var(--ease),
+    transform 90ms var(--ease);
+}
+
+.chart-tooltip.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.chart-tooltip .tip-time {
+  margin-bottom: 7px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-3);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.chart-tooltip .tip-row {
+  display: grid;
+  grid-template-columns: 6px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+}
+
+.chart-tooltip .tip-row + .tip-row {
+  margin-top: 5px;
+}
+
+.chart-tooltip .tip-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.chart-tooltip .tip-dot-temp {
+  background: var(--accent);
+}
+
+.chart-tooltip .tip-dot-sp {
+  background: #aab2be;
+}
+
+.chart-tooltip .tip-dot-out {
+  background: var(--blue);
+}
+
+.chart-tooltip .tip-label {
+  color: var(--text-4);
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.chart-tooltip .tip-value {
+  justify-self: end;
+  color: var(--text);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* uPlot */
 .uplot {
   width: 100% !important;
