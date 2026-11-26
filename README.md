@@ -6,6 +6,15 @@ The firmware is organized around a small, host-testable control core. The web UI
 
 ## Hardware
 
+### Supported boards
+
+| Board | PlatformIO environment | Flash | PSRAM |
+|---|---|---|---|
+| ESP32-S3-DevKitC-1-N8R2 | `esp32s3_n8r2` (default) | 8 MB | 2 MB QSPI |
+| ESP32-S3-DevKitC-1-N16R8 | `esp32s3_n16r8` | 16 MB | 8 MB OPI |
+
+Both boards share the same pinout and the same 8 MB partition layout. The N16R8's upper 8 MB is intentionally unallocated for now. Flash the environment that matches the board.
+
 | Function | Pin | Notes |
 |---|---|---|
 | NTC divider node | GPIO2 | 3V3 — 4.7 kΩ — GPIO2 — NTC — GND |
@@ -20,13 +29,23 @@ See [`docs/hardware.md`](docs/hardware.md) for the divider math, safety notes an
 
 ## Build and flash
 
+The default environment is `esp32s3_n8r2`:
+
 ```bash
 pio run
 pio run -t upload
 pio run -t uploadfs
 ```
 
-`uploadfs` writes the built dashboard from `data/` into the LittleFS partition. For a fresh board, upload the firmware first and the filesystem second. The filesystem partition label is `storage`.
+For the N16R8, select its environment explicitly:
+
+```bash
+pio run -e esp32s3_n16r8
+pio run -e esp32s3_n16r8 -t upload
+pio run -e esp32s3_n16r8 -t uploadfs
+```
+
+Use the same environment for the firmware and filesystem uploads. `uploadfs` writes the built dashboard from `data/` into the LittleFS partition. For a fresh board, upload the firmware first, then the filesystem. The filesystem partition label is `storage`.
 
 Build the dashboard after changing anything under `web/`:
 
@@ -62,7 +81,8 @@ For a real controller, use `npm run dev` instead. It proxies `/api` to `http://f
 
 ```bash
 pio test -e native
-pio run
+pio run -e esp32s3_n8r2
+pio run -e esp32s3_n16r8
 python tools/check_webui.py
 ```
 

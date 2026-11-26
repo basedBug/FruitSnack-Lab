@@ -1,5 +1,16 @@
 # Hardware
 
+## Supported boards
+
+| Board | PlatformIO environment | Flash | PSRAM |
+|---|---|---|---|
+| ESP32-S3-DevKitC-1-N8R2 | `esp32s3_n8r2` (default) | 8 MB | 2 MB QSPI |
+| ESP32-S3-DevKitC-1-N16R8 | `esp32s3_n16r8` | 16 MB | 8 MB OPI |
+
+Both DevKitC-1 variants use the same pin map. They are built separately because flash size and PSRAM mode are compile-time settings. Both use the shared 8 MB partition layout in `partitions.csv`; the N16R8's upper 8 MB is intentionally unallocated.
+
+Keep USB CDC enabled on both boards. With USB CDC disabled, `Serial` maps to UART0 on GPIO43/44 and conflicts with the UART1 console/telemetry pins.
+
 ## Pin map
 
 | Function | ESP32-S3 pin | Notes |
