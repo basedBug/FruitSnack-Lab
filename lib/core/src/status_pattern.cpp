@@ -10,12 +10,17 @@ constexpr LedFrame kWhite{255, 255, 255};
 constexpr LedFrame kRed{255, 0, 0};
 constexpr LedFrame kAmber{255, 120, 0};
 constexpr LedFrame kGreen{0, 170, 55};
-constexpr LedFrame kDimGreen{0, 35, 10};
 constexpr LedFrame kCyan{0, 140, 190};
 constexpr LedFrame kYellow{190, 150, 0};
 constexpr LedFrame kMagenta{200, 0, 120};
 constexpr LedFrame kBlue{0, 80, 255};
 constexpr LedFrame kPurple{120, 0, 210};
+
+constexpr uint32_t kActivityFlashMs = 200;
+constexpr uint32_t kIdleBreathMs = 2400;
+constexpr uint32_t kApBreathMs = 2000;
+constexpr uint32_t kConnectingPulseMs = 1200;
+constexpr uint32_t kWifiLostPeriodMs = 3000;
 
 LedFrame scaled(const LedFrame &frame, float scale) {
   if (scale <= 0.0f) return kOff;
@@ -37,16 +42,46 @@ LedFrame blink(uint32_t nowMs, uint32_t periodMs, uint32_t onMs,
   return blinkOn(nowMs, periodMs, onMs) ? frame : kOff;
 }
 
+/// Smooth triangle wave between minScale and 1.0. Used for breathing and
+/// pulsing, including the heater-output pulse.
+LedFrame triangleWave(const LedFrame &frame, uint32_t nowMs, uint32_t periodMs,
+                      float minScale) {
+  if (periodMs < 2) return scaled(frame, minScale);
+  const uint32_t phase = nowMs % periodMs;
+  const uint32_t half = periodMs / 2;
+  const float triangle =
+      phase < half
+          ? static_cast<float>(phase) / static_cast<float>(half)
+          : 1.0f - static_cast<float>(phase - half) /
+                       static_cast<float>(periodMs - half);
+  return scaled(frame, minScale + (1.0f - minScale) * triangle);
+}
+
+LedFrame breathe(const LedFrame &frame, uint32_t nowMs, uint32_t periodMs) {
+  return triangleWave(frame, nowMs, periodMs, 0.25f);
+}
+
+LedFrame pulse(const LedFrame &frame, uint32_t nowMs, uint32_t periodMs,
+               float minScale) {
+  return triangleWave(frame, nowMs, periodMs, minScale);
+}
+
 LedFrame pulseAmber(uint32_t nowMs, float outputPct) {
   if (outputPct < 0.0f) outputPct = 0.0f;
   if (outputPct > 100.0f) outputPct = 100.0f;
   const uint32_t periodMs =
       2200 - static_cast<uint32_t>(1700.0f * outputPct / 100.0f);
-  const uint32_t half = periodMs / 2;
-  const uint32_t phase = nowMs % periodMs;
-  const float triangle = phase < half ? static_cast<float>(phase) / half
-                                      : 1.0f - static_cast<float>(phase - half) / half;
-  return scaled(kAmber, 0.15f + 0.85f * triangle);
+  return triangleWave(kAmber, nowMs, periodMs, 0.15f);
+}
+
+LedFrame activityFrame(uint32_t ageMs) {
+  if (ageMs >= kActivityFlashMs) return kOff;
+  const float scale = 1.0f - static_cast<float>(ageMs) / kActivityFlashMs;
+  return scaled(kCyan, scale);
+}
+
+LedFrame idleFrame(bool dashboardConnected, uint32_t nowMs) {
+  return breathe(dashboardConnected ? kBlue : kGreen, nowMs, kIdleBreathMs);
 }
 
 LedFrame faultFrame(const State &state, uint32_t nowMs) {
@@ -67,17 +102,19 @@ LedFrame faultFrame(const State &state, uint32_t nowMs) {
   return kOff;
 }
 
-LedFrame thermalFrame(const State &state, uint32_t nowMs) {
+LedFrame thermalFrame(const State &state, uint32_t nowMs,
+                      bool dashboardConnected) {
   if (state.phase == Phase::Fault) {
     return blink(nowMs, 500, 250, kRed);
   }
-  if (state.mode == Mode::Off) return kDimGreen;
+  if (state.mode == Mode::Off) return idleFrame(dashboardConnected, nowMs);
   if (state.mode == Mode::Manual) return kYellow;
 
   switch (state.phase) {
     case Phase::Heating:
-      return state.outputPct > 0.01f ? pulseAmber(nowMs, state.outputPct)
-                                    : kDimGreen;
+      return state.outputPct > 0.01f
+                 ? pulseAmber(nowMs, state.outputPct)
+                 : idleFrame(dashboardConnected, nowMs);
     case Phase::AtSetpoint:
       return kGreen;
     case Phase::Cooling:
@@ -85,15 +122,17 @@ LedFrame thermalFrame(const State &state, uint32_t nowMs) {
     case Phase::Idle:
     case Phase::Off:
     default:
-      return kDimGreen;
+      return idleFrame(dashboardConnected, nowMs);
   }
 }
 
 }  // namespace
 
-LedFrame statusFrame(const State &state, WifiState wifi, uint32_t nowMs,
-                     bool stale) {
-  if (stale) {
+LedFrame statusFrame(const StatusInputs &inputs) {
+  const State &state = inputs.state;
+  const uint32_t nowMs = inputs.nowMs;
+
+  if (inputs.stale) {
     return blink(nowMs, 100, 50, kWhite);
   }
 
@@ -101,15 +140,22 @@ LedFrame statusFrame(const State &state, WifiState wifi, uint32_t nowMs,
     return faultFrame(state, nowMs);
   }
 
-  if (wifi == WifiState::Ap) {
-    return blink(nowMs, 1000, 500, kPurple);
-  }
-  if (wifi == WifiState::Connecting) {
-    return blink(nowMs, 1000, 500, kBlue);
+  if (inputs.booting) return kWhite;
+
+  if (inputs.activityAgeMs < kActivityFlashMs) {
+    return activityFrame(inputs.activityAgeMs);
   }
 
-  LedFrame base = thermalFrame(state, nowMs);
-  if (wifi == WifiState::Disconnected && (nowMs % 3000) < 100) {
+  if (inputs.wifi == WifiState::Ap) {
+    return breathe(kPurple, nowMs, kApBreathMs);
+  }
+  if (inputs.wifi == WifiState::Connecting) {
+    return pulse(kAmber, nowMs, kConnectingPulseMs, 0.2f);
+  }
+
+  LedFrame base = thermalFrame(state, nowMs, inputs.dashboardConnected);
+  if (inputs.wifi == WifiState::Disconnected &&
+      (nowMs % kWifiLostPeriodMs) < 100) {
     return kBlue;
   }
   return base;

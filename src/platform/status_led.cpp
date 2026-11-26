@@ -13,7 +13,12 @@ void StatusLed::begin(uint8_t pin, uint16_t count, uint8_t brightness) {
   strip_.updateLength(count_);
   strip_.setPin(pin);
   strip_.updateType(NEO_GRB + NEO_KHZ800);
-  strip_.begin();
+  if (!strip_.begin()) {
+    gLogger.error("led: NeoPixel begin failed on GPIO%u",
+                  static_cast<unsigned>(pin));
+    ready_ = false;
+    return;
+  }
   strip_.setBrightness(brightness_);
   strip_.clear();
   strip_.show();

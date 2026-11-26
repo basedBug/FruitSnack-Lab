@@ -51,25 +51,27 @@ An open NTC and a cold NTC both rail the ADC with the 4.7 kΩ divider. The therm
 
 ## WS2812 status LED
 
-The onboard WS2812 is driven at low brightness (32/255). The I/O task updates it; the control task never touches the LED.
+The onboard WS2812 is driven at low brightness (32/255). The I/O task updates it; the control task never touches the LED. Idle uses a breathing pattern so the LED is visibly on without being distracting. The boot white flash also serves as a self-test.
 
-| Condition | Color | Pattern |
-|---|---|---|
-| Control loop stale | White | Fast blink |
-| Thermal runaway | Red | 5 Hz fast blink |
-| Over-temperature | Red / amber | Alternating 2 Hz |
-| Sensor fault | Red | 2 Hz blink |
-| PWM failure | Magenta | 1 Hz blink |
-| WiFi connecting | Blue | 1 Hz blink |
-| Setup AP | Purple | 1 Hz blink |
-| Off / idle | Dim green | Solid |
-| PID heating | Amber | Pulse, speed follows output |
-| PID at setpoint | Green | Solid |
-| Cooling | Cyan | Solid |
-| Manual mode | Yellow | Solid |
-| WiFi lost while running | Thermal color + blue | 100 ms blue pulse every 3 s |
+| Priority | Condition | Color | Pattern |
+|---|---|---|---|
+| 1 | Control loop stale | White | Fast blink |
+| 2 | Thermal runaway | Red | 5 Hz fast blink |
+| 2 | Over-temperature | Red / amber | Alternating 2 Hz |
+| 2 | Sensor fault | Red | 2 Hz blink |
+| 2 | PWM failure | Magenta | 1 Hz blink |
+| 3 | Boot | White | Solid, first 600 ms |
+| 4 | Command/API activity | Cyan | 200 ms decaying flash |
+| 5 | Setup AP | Purple | Breathing |
+| 5 | WiFi connecting | Amber | 1 Hz pulse |
+| 6 | PID heating | Amber | Pulse, speed follows output |
+| 6 | PID at setpoint | Green | Solid |
+| 6 | Cooling | Cyan | Solid |
+| 6 | Manual mode | Yellow | Solid |
+| 7 | Idle, dashboard connected | Blue | Breathing |
+| 7 | Idle, no dashboard client | Green | Breathing |
 
-Faults override thermal and network state. The stale pattern has the highest priority because it means the state snapshot is no longer updating.
+WiFi lost while running is an overlay: the thermal or idle color continues, with a 100 ms blue pulse every 3 s. Faults override boot, activity, network and thermal state. The stale pattern has the highest priority because it means the state snapshot is no longer updating. Activity overrides network and thermal state for 200 ms. Dashboard presence is the number of connected SSE clients.
 
 If an external 5 V WS2812 strip is used later, add a 330 Ω series resistor, a 100 µF bulk capacitor, a common ground and a 3.3 V → 5 V level shifter.
 

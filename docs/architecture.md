@@ -93,7 +93,7 @@ Persisted values: hostname, WiFi credentials, setpoint, max temperature, output 
 
 ## Status LED
 
-`core::statusFrame` maps state to a color and pattern; `platform::StatusLed` writes it through Adafruit NeoPixel. The LED is updated by the I/O task, never by the control task. The color table is in `docs/hardware.md`.
+`core::statusFrame` maps the control state, WiFi state, boot flag, recent command/API activity and whether an SSE dashboard client is connected to a color and pattern; `platform::StatusLed` writes it through Adafruit NeoPixel. The LED is updated by the I/O task, never by the control task. The color table is in `docs/hardware.md`.
 
 ## UART tap
 

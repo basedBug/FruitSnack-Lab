@@ -253,6 +253,13 @@ static void test_settings_sanitize() {
   TEST_ASSERT_EQUAL_STRING("fruitsnake", settings.hostname);
 }
 
+static core::StatusInputs statusInputs(
+    const core::State &state,
+    core::WifiState wifi = core::WifiState::Connected,
+    uint32_t nowMs = 0) {
+  return core::StatusInputs{state, wifi, nowMs};
+}
+
 static void test_status_pattern_fault_precedence() {
   core::State state;
   state.mode = core::Mode::Pid;
@@ -260,12 +267,16 @@ static void test_status_pattern_fault_precedence() {
   state.fault = core::FaultReason::Runaway;
   state.outputPct = 100.0f;
 
-  core::LedFrame frame = core::statusFrame(state, core::WifiState::Connected, 0, false);
+  core::StatusInputs in = statusInputs(state, core::WifiState::Connected, 0);
+  in.booting = true;
+  in.activityAgeMs = 0;
+  core::LedFrame frame = core::statusFrame(in);
   TEST_ASSERT_EQUAL_UINT8(255, frame.r);
   TEST_ASSERT_EQUAL_UINT8(0, frame.g);
   TEST_ASSERT_EQUAL_UINT8(0, frame.b);
 
-  frame = core::statusFrame(state, core::WifiState::Connected, 100, false);
+  in.nowMs = 100;
+  frame = core::statusFrame(in);
   TEST_ASSERT_EQUAL_UINT8(0, frame.r);
   TEST_ASSERT_EQUAL_UINT8(0, frame.g);
   TEST_ASSERT_EQUAL_UINT8(0, frame.b);
@@ -274,11 +285,13 @@ static void test_status_pattern_fault_precedence() {
 static void test_status_pattern_overtemp_alternates() {
   core::State state;
   state.fault = core::FaultReason::Overtemp;
-  core::LedFrame red = core::statusFrame(state, core::WifiState::Connected, 0, false);
+  core::StatusInputs in = statusInputs(state, core::WifiState::Connected, 0);
+  core::LedFrame red = core::statusFrame(in);
   TEST_ASSERT_EQUAL_UINT8(255, red.r);
   TEST_ASSERT_EQUAL_UINT8(0, red.g);
 
-  core::LedFrame amber = core::statusFrame(state, core::WifiState::Connected, 250, false);
+  in.nowMs = 250;
+  core::LedFrame amber = core::statusFrame(in);
   TEST_ASSERT_EQUAL_UINT8(255, amber.r);
   TEST_ASSERT_GREATER_THAN_UINT8(0, amber.g);
 }
@@ -286,12 +299,15 @@ static void test_status_pattern_overtemp_alternates() {
 static void test_status_pattern_stale_wins() {
   core::State state;
   state.mode = core::Mode::Off;
-  core::LedFrame frame = core::statusFrame(state, core::WifiState::Connected, 0, true);
+  core::StatusInputs in = statusInputs(state, core::WifiState::Connected, 0);
+  in.stale = true;
+  core::LedFrame frame = core::statusFrame(in);
   TEST_ASSERT_EQUAL_UINT8(255, frame.r);
   TEST_ASSERT_EQUAL_UINT8(255, frame.g);
   TEST_ASSERT_EQUAL_UINT8(255, frame.b);
 
-  frame = core::statusFrame(state, core::WifiState::Connected, 60, true);
+  in.nowMs = 60;
+  frame = core::statusFrame(in);
   TEST_ASSERT_EQUAL_UINT8(0, frame.r);
   TEST_ASSERT_EQUAL_UINT8(0, frame.g);
   TEST_ASSERT_EQUAL_UINT8(0, frame.b);
@@ -301,25 +317,97 @@ static void test_status_pattern_thermal_colors() {
   core::State state;
   state.mode = core::Mode::Pid;
   state.phase = core::Phase::AtSetpoint;
-  core::LedFrame frame = core::statusFrame(state, core::WifiState::Connected, 0, false);
+  core::StatusInputs in = statusInputs(state, core::WifiState::Connected, 0);
+  core::LedFrame frame = core::statusFrame(in);
   TEST_ASSERT_GREATER_THAN_UINT8(0, frame.g);
   TEST_ASSERT_EQUAL_UINT8(0, frame.r);
 
   state.phase = core::Phase::Cooling;
-  frame = core::statusFrame(state, core::WifiState::Connected, 0, false);
+  frame = core::statusFrame(in);
   TEST_ASSERT_GREATER_THAN_UINT8(0, frame.b);
   TEST_ASSERT_EQUAL_UINT8(0, frame.r);
 }
 
-static void test_status_pattern_ap_blink() {
+static void test_status_pattern_boot_white() {
   core::State state;
-  core::LedFrame on = core::statusFrame(state, core::WifiState::Ap, 0, false);
-  TEST_ASSERT_GREATER_THAN_UINT8(0, on.r);
-  TEST_ASSERT_GREATER_THAN_UINT8(0, on.b);
-  core::LedFrame off = core::statusFrame(state, core::WifiState::Ap, 500, false);
-  TEST_ASSERT_EQUAL_UINT8(0, off.r);
-  TEST_ASSERT_EQUAL_UINT8(0, off.g);
-  TEST_ASSERT_EQUAL_UINT8(0, off.b);
+  core::StatusInputs in = statusInputs(state, core::WifiState::Connected, 0);
+  in.booting = true;
+  core::LedFrame frame = core::statusFrame(in);
+  TEST_ASSERT_EQUAL_UINT8(255, frame.r);
+  TEST_ASSERT_EQUAL_UINT8(255, frame.g);
+  TEST_ASSERT_EQUAL_UINT8(255, frame.b);
+
+  in.booting = false;
+  frame = core::statusFrame(in);
+  TEST_ASSERT_FALSE(frame.r == 255 && frame.g == 255 && frame.b == 255);
+}
+
+static void test_status_pattern_activity_flash() {
+  core::State state;
+  core::StatusInputs in = statusInputs(state, core::WifiState::Connected, 0);
+  in.activityAgeMs = 0;
+  core::LedFrame frame = core::statusFrame(in);
+  TEST_ASSERT_EQUAL_UINT8(0, frame.r);
+  TEST_ASSERT_GREATER_THAN_UINT8(0, frame.g);
+  TEST_ASSERT_GREATER_THAN_UINT8(0, frame.b);
+  TEST_ASSERT_GREATER_THAN_UINT8(frame.g, frame.b);
+
+  in.activityAgeMs = 100;
+  frame = core::statusFrame(in);
+  TEST_ASSERT_EQUAL_UINT8(0, frame.r);
+  TEST_ASSERT_GREATER_THAN_UINT8(0, frame.g);
+  TEST_ASSERT_GREATER_THAN_UINT8(0, frame.b);
+
+  in.activityAgeMs = 200;
+  frame = core::statusFrame(in);
+  TEST_ASSERT_GREATER_THAN_UINT8(frame.b, frame.g);
+}
+
+static void test_status_pattern_dashboard_idle() {
+  core::State state;
+  core::StatusInputs in = statusInputs(state, core::WifiState::Connected, 0);
+  core::LedFrame green = core::statusFrame(in);
+  TEST_ASSERT_GREATER_THAN_UINT8(0, green.g);
+  TEST_ASSERT_GREATER_THAN_UINT8(green.b, green.g);
+
+  in.dashboardConnected = true;
+  core::LedFrame blue = core::statusFrame(in);
+  TEST_ASSERT_GREATER_THAN_UINT8(0, blue.b);
+  TEST_ASSERT_GREATER_THAN_UINT8(blue.g, blue.b);
+}
+
+static void test_status_pattern_wifi_states() {
+  core::State state;
+  core::StatusInputs in = statusInputs(state, core::WifiState::Ap, 0);
+  core::LedFrame dimPurple = core::statusFrame(in);
+  TEST_ASSERT_GREATER_THAN_UINT8(0, dimPurple.r);
+  TEST_ASSERT_GREATER_THAN_UINT8(0, dimPurple.b);
+
+  in.nowMs = 1000;
+  core::LedFrame brightPurple = core::statusFrame(in);
+  TEST_ASSERT_GREATER_THAN_UINT8(dimPurple.r, brightPurple.r);
+  TEST_ASSERT_GREATER_THAN_UINT8(dimPurple.b, brightPurple.b);
+
+  in.wifi = core::WifiState::Connecting;
+  in.nowMs = 0;
+  core::LedFrame dimAmber = core::statusFrame(in);
+  TEST_ASSERT_GREATER_THAN_UINT8(0, dimAmber.r);
+  TEST_ASSERT_GREATER_THAN_UINT8(0, dimAmber.g);
+  in.nowMs = 600;
+  core::LedFrame brightAmber = core::statusFrame(in);
+  TEST_ASSERT_GREATER_THAN_UINT8(dimAmber.r, brightAmber.r);
+
+  in.wifi = core::WifiState::Disconnected;
+  in.nowMs = 0;
+  core::LedFrame lost = core::statusFrame(in);
+  TEST_ASSERT_EQUAL_UINT8(0, lost.r);
+  TEST_ASSERT_EQUAL_UINT8(80, lost.g);
+  TEST_ASSERT_EQUAL_UINT8(255, lost.b);
+
+  in.nowMs = 100;
+  core::LedFrame base = core::statusFrame(in);
+  TEST_ASSERT_EQUAL_UINT8(0, base.r);
+  TEST_ASSERT_GREATER_THAN_UINT8(0, base.g);
 }
 
 int main(int, char **) {
@@ -343,6 +431,9 @@ int main(int, char **) {
   RUN_TEST(test_status_pattern_overtemp_alternates);
   RUN_TEST(test_status_pattern_stale_wins);
   RUN_TEST(test_status_pattern_thermal_colors);
-  RUN_TEST(test_status_pattern_ap_blink);
+  RUN_TEST(test_status_pattern_boot_white);
+  RUN_TEST(test_status_pattern_activity_flash);
+  RUN_TEST(test_status_pattern_dashboard_idle);
+  RUN_TEST(test_status_pattern_wifi_states);
   return UNITY_END();
 }

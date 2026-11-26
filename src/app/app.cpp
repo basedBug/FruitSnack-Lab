@@ -61,6 +61,7 @@ void App::begin() {
 
   uart_.begin(&Serial1, &gLogger);
   uart_.setLineHandler([this](const String &line, String &output) {
+    markActivity();
     const CommandReply reply = commands_.execute(line);
     output = reply.text;
     return reply.ok;
@@ -71,7 +72,10 @@ void App::begin() {
       [this](uint32_t since, core::Sample *out, size_t max) {
         return controller_.copyTelemetrySince(since, out, max);
       },
-      [this](const String &command) { return commands_.execute(command); },
+      [this](const String &command) {
+        markActivity();
+        return commands_.execute(command);
+      },
       [this](const Command &command) { return enqueueCommand(command); });
 
   lastStateChangeMs_ = millis();
@@ -127,6 +131,11 @@ void App::runIo() {
   for (;;) {
     const uint32_t now = millis();
 
+    if (!bootLedStarted_) {
+      bootLedStarted_ = true;
+      bootLedStartMs_ = now;
+    }
+
     settingsStore_.loop(now);
     const uint32_t revision = settingsStore_.revision();
     if (revision != lastSettingsRevision_) {
@@ -134,6 +143,11 @@ void App::runIo() {
       wifi_.applySettings(settingsStore_.current());
     }
     wifi_.loop(now);
+
+    if (now - lastClientPollMs_ >= 500) {
+      lastClientPollMs_ = now;
+      dashboardClients_ = web_.clientCount();
+    }
 
     core::State raw;
     const bool haveState =
@@ -150,7 +164,20 @@ void App::runIo() {
 
     if (now - lastLedMs_ >= 33) {
       lastLedMs_ = now;
-      led_.update(core::statusFrame(raw, wifi_.state(), now, stale));
+      const uint32_t lastActivity =
+          lastActivityMs_.load(std::memory_order_relaxed);
+      const uint32_t activityAgeMs =
+          lastActivity == 0 ? UINT32_MAX : now - lastActivity;
+      const core::StatusInputs inputs{
+          raw,
+          wifi_.state(),
+          now,
+          stale,
+          now - bootLedStartMs_ < 600,
+          activityAgeMs,
+          dashboardClients_ > 0,
+      };
+      led_.update(core::statusFrame(inputs));
     }
 
     web_.loop(now);
@@ -159,8 +186,13 @@ void App::runIo() {
 }
 
 bool App::enqueueCommand(const Command &command) {
+  markActivity();
   if (commandQueue_ == nullptr) return false;
   return xQueueSend(commandQueue_, &command, 0) == pdTRUE;
+}
+
+void App::markActivity() {
+  lastActivityMs_.store(millis(), std::memory_order_relaxed);
 }
 
 core::State App::snapshot() {
