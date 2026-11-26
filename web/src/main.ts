@@ -1,19 +1,26 @@
-import '@picocss/pico/css/pico.min.css';
+import '@fontsource-variable/geist/index.css';
+import '@fontsource-variable/geist-mono/index.css';
 import 'uplot/dist/uPlot.min.css';
+import './styles/tokens.css';
+import './styles/base.css';
 import './styles/app.css';
 
 import { api } from './api';
 import { AdvancedView } from './components/advanced';
 import { toast } from './components/toast';
-import { ConsoleView } from './views/console';
-import { DashboardView } from './views/dashboard';
 import { connectEvents } from './sse';
 import { store } from './store';
+import { ConsoleView } from './views/console';
+import { DashboardView } from './views/dashboard';
 import type { Connection } from './types';
 
 const routes = ['dashboard', 'console'] as const;
+const titles: Record<(typeof routes)[number], string> = {
+  dashboard: 'FruitSnack · Hotend Controller',
+  console: 'Console · FruitSnack',
+};
+
 let dashboard: DashboardView | null = null;
-let events: EventSource | null = null;
 
 function routeName(): (typeof routes)[number] {
   const raw = window.location.hash.replace(/^#/, '');
@@ -29,15 +36,15 @@ function showRoute(): void {
   document.querySelectorAll<HTMLAnchorElement>('[data-route]').forEach((link) => {
     const active = link.dataset.route === route;
     link.classList.toggle('active', active);
-    link.setAttribute('aria-selected', active ? 'true' : 'false');
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
   });
   if (window.location.hash !== `#${route}`) {
     history.replaceState(null, '', `#${route}`);
   }
+  document.title = titles[route];
   const resetScroll = () => window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   resetScroll();
-  // The browser applies the initial fragment scroll after the first paint;
-  // reset once more so a direct #dashboard load does not hide the page head.
   requestAnimationFrame(resetScroll);
   window.setTimeout(resetScroll, 50);
   if (route === 'dashboard') dashboard?.resize();
@@ -45,12 +52,6 @@ function showRoute(): void {
 
 function trackConnection(connection: Connection): void {
   document.body.dataset.conn = connection;
-  if (connection === 'offline') {
-    // Keep the last values visible but make it obvious they are stale.
-    document.body.classList.add('offline');
-  } else {
-    document.body.classList.remove('offline');
-  }
 }
 
 async function loadInitial(): Promise<void> {
@@ -92,7 +93,7 @@ async function resync(): Promise<void> {
 }
 
 function connect(): void {
-  events = connectEvents({
+  connectEvents({
     onOpen: () => {
       store.setConnection('online');
       void resync();

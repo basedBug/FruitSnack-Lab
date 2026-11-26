@@ -6,7 +6,8 @@
 web/                     browser dashboard
   api.ts / sse.ts        REST + Server-Sent Events client
   views/                 Dashboard and Console
-  components/            chart, gauge, advanced drawer, toasts
+  components/            chart, thermal rail, advanced drawer, toasts
+  mock/                  development-only API simulator (not built into LittleFS)
         |
         | HTTP + SSE
         v

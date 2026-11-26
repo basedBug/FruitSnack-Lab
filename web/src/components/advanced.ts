@@ -10,14 +10,20 @@ function errorText(error: unknown): string {
   return String(error);
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export class AdvancedView {
   private readonly drawer = need<HTMLElement>('advanced');
   private readonly backdrop = need<HTMLElement>('drawer-backdrop');
+  private readonly openButton = need<HTMLButtonElement>('open-advanced');
   private readonly stateJson = need<HTMLElement>('state-json');
   private readonly deviceInfo = need<HTMLElement>('device-info');
   private readonly gainNote = need<HTMLElement>('gain-note');
   private readonly sensorDiag = need<HTMLElement>('sensor-diag');
   private readonly rebootDialog = need<HTMLDialogElement>('reboot-dialog');
+  private readonly topbar = document.querySelector('.topbar') as HTMLElement | null;
+  private readonly main = need<HTMLElement>('main');
+  private lastFocus: HTMLElement | null = null;
 
   private readonly gainKp = need<HTMLInputElement>('gain-kp');
   private readonly gainKi = need<HTMLInputElement>('gain-ki');
@@ -28,14 +34,10 @@ export class AdvancedView {
   private readonly outputLimit = need<HTMLInputElement>('output-limit');
 
   init(): void {
-    need<HTMLButtonElement>('open-advanced').addEventListener('click', () => this.open());
+    this.openButton.addEventListener('click', () => this.open());
     need<HTMLButtonElement>('close-advanced').addEventListener('click', () => this.close());
     this.backdrop.addEventListener('click', () => this.close());
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && this.drawer.classList.contains('open') && !this.rebootDialog.open) {
-        this.close();
-      }
-    });
+    document.addEventListener('keydown', (event) => this.onKeydown(event));
 
     need<HTMLButtonElement>('apply-gains').addEventListener('click', () => {
       void this.applyGains();
@@ -69,18 +71,64 @@ export class AdvancedView {
     if (store.info) this.renderInfo(store.info);
   }
 
+  private isOpen(): boolean {
+    return this.drawer.classList.contains('open');
+  }
+
   private open(): void {
+    if (this.isOpen()) return;
+    this.lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : this.openButton;
     this.drawer.classList.add('open');
     this.drawer.setAttribute('aria-hidden', 'false');
+    this.drawer.inert = false;
     this.backdrop.hidden = false;
-    need<HTMLButtonElement>('close-advanced').focus();
+    document.body.classList.add('drawer-open');
+    this.setBackgroundInert(true);
+    requestAnimationFrame(() => need<HTMLButtonElement>('close-advanced').focus());
     void this.refreshInfo();
   }
 
   private close(): void {
+    if (!this.isOpen()) return;
     this.drawer.classList.remove('open');
     this.drawer.setAttribute('aria-hidden', 'true');
+    this.drawer.inert = true;
     this.backdrop.hidden = true;
+    document.body.classList.remove('drawer-open');
+    this.setBackgroundInert(false);
+    const target = this.lastFocus && this.lastFocus.isConnected ? this.lastFocus : this.openButton;
+    target.focus();
+  }
+
+  private setBackgroundInert(inert: boolean): void {
+    if (this.topbar) this.topbar.inert = inert;
+    this.main.inert = inert;
+  }
+
+  private onKeydown(event: KeyboardEvent): void {
+    if (!this.isOpen()) return;
+    if (event.key === 'Escape' && !this.rebootDialog.open) {
+      event.preventDefault();
+      this.close();
+      return;
+    }
+    if (this.rebootDialog.open || event.key !== 'Tab') return;
+
+    const focusable = Array.from(this.drawer.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      (element) => !element.hidden && element.offsetParent !== null,
+    );
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement;
+
+    if (event.shiftKey && (active === first || !this.drawer.contains(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || !this.drawer.contains(active))) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   private renderState(state: State): void {

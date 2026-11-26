@@ -38,6 +38,26 @@ npm run build
 
 `npm run build` runs TypeScript checking and writes the compiled dashboard to `data/`.
 
+### Previewing the dashboard without hardware
+
+The dashboard has a development-only mock controller with realistic telemetry, SSE updates and working controls:
+
+```bash
+cd web
+npm install
+npm run dev:mock
+```
+
+Open `http://localhost:5173/#dashboard`. The small **MOCK** control in the header switches between scenarios:
+
+- `heating`, `setpoint`, `manual`, `off`, `cooling`
+- `runaway`, `overtemp`, `sensor-open`, `pwm-failure`
+- `stale` simulates losing the device link
+
+You can also use a scenario directly in the URL, for example `http://localhost:5173/?scenario=runaway#dashboard`. Add `&mock=0` to hide the mock control for a clean visual capture. The mock runs entirely in the Vite dev server; it is not part of the LittleFS build and never reaches the device.
+
+For a real controller, use `npm run dev` instead. It proxies `/api` to `http://fruitsnack.local`.
+
 ## Tests
 
 ```bash
@@ -77,7 +97,7 @@ The setup AP is open. After `wifi set`, the device leaves AP mode and joins the 
 
 The dashboard has two views:
 
-- **Dashboard** — gauge, setpoint, mode, manual duty, heater-off action, fault banner, temperature history.
+- **Dashboard** — large temperature readout, thermal rail, setpoint and mode controls, manual duty, always-visible heater-off action, fault strip, temperature history and telemetry.
 - **Console** — live logs, command input, history, quick commands.
 
 The **Advanced** drawer contains PID gains, safety limits, sensor calibration, device information, raw state and reboot. The WS2812 mirrors the machine state physically; see the LED table in `docs/hardware.md`.

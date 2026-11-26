@@ -10,6 +10,14 @@ function errorText(error: unknown): string {
   return String(error);
 }
 
+function setStatus(element: HTMLElement, state: Connection): void {
+  element.dataset.state = state;
+  element.title = state;
+  const label = element.querySelector('.status-text');
+  if (label) label.textContent = state;
+  else element.textContent = state;
+}
+
 export class ConsoleView {
   private readonly terminal = need<HTMLElement>('terminal');
   private readonly lines = need<HTMLElement>('terminal-lines');
@@ -53,16 +61,10 @@ export class ConsoleView {
 
     store.subscribe<LogEntry>('log', (entry) => this.append(entry));
     store.subscribe<LogEntry[]>('logs', () => this.renderAll());
-    store.subscribe<Connection>('connection', (connection) => this.renderConnection(connection));
+    store.subscribe<Connection>('connection', (connection) => setStatus(need('console-conn'), connection));
 
-    this.renderConnection(store.connection);
+    setStatus(need('console-conn'), store.connection);
     this.renderAll();
-  }
-
-  private renderConnection(connection: Connection): void {
-    const pill = need<HTMLElement>('console-conn');
-    pill.textContent = connection;
-    pill.dataset.state = connection;
   }
 
   private renderAll(): void {

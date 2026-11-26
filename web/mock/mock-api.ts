@@ -1,0 +1,967 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Plugin, ViteDevServer } from 'vite';
+
+import type { Config, Info, LogEntry, Mode, Sample, State } from '../src/types';
+
+type Scenario =
+  | 'heating'
+  | 'setpoint'
+  | 'manual'
+  | 'off'
+  | 'cooling'
+  | 'runaway'
+  | 'overtemp'
+  | 'sensor-open'
+  | 'pwm-failure'
+  | 'stale';
+
+const SCENARIOS: Scenario[] = [
+  'heating',
+  'setpoint',
+  'manual',
+  'off',
+  'cooling',
+  'runaway',
+  'overtemp',
+  'sensor-open',
+  'pwm-failure',
+  'stale',
+];
+
+const SCENARIO_LABELS: Record<Scenario, string> = {
+  heating: 'Heating',
+  setpoint: 'At setpoint',
+  manual: 'Manual 42%',
+  off: 'Off',
+  cooling: 'Cooling',
+  runaway: 'Runaway fault',
+  overtemp: 'Overtemp fault',
+  'sensor-open': 'Sensor open',
+  'pwm-failure': 'PWM failure',
+  stale: 'Stale link',
+};
+
+const TICK_MS = 250;
+const HISTORY_MS = 60_000;
+const MAX_SAMPLES = 2_400;
+const MAX_LOGS = 120;
+
+function isScenario(value: string | null): value is Scenario {
+  return value !== null && (SCENARIOS as string[]).includes(value);
+}
+
+function round(value: number, digits = 1): number {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
+
+function clamp(value: number, low: number, high: number): number {
+  return Math.min(high, Math.max(low, value));
+}
+
+function json(res: ServerResponse, status: number, payload: unknown): void {
+  const body = JSON.stringify(payload);
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Length', Buffer.byteLength(body));
+  res.end(body);
+}
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', (chunk: Buffer) => {
+      body += chunk.toString();
+      if (body.length > 64 * 1024) {
+        reject(new Error('body too large'));
+        req.destroy();
+      }
+    });
+    req.on('end', () => resolve(body));
+    req.on('error', reject);
+  });
+}
+
+interface ScenarioSeed {
+  mode: Mode;
+  temperature: number | null;
+  output: number;
+  setpoint: number;
+  fault: string;
+  phase: State['phase'];
+  pwmReady: boolean;
+  sensorStatus: string;
+  sensorValid: boolean;
+  manualDuty: number;
+}
+
+const SEEDS: Record<Scenario, ScenarioSeed> = {
+  heating: {
+    mode: 'pid',
+    temperature: 187.4,
+    output: 73.2,
+    setpoint: 200,
+    fault: 'none',
+    phase: 'heating',
+    pwmReady: true,
+    sensorStatus: 'ok',
+    sensorValid: true,
+    manualDuty: 42,
+  },
+  setpoint: {
+    mode: 'pid',
+    temperature: 199.8,
+    output: 18.4,
+    setpoint: 200,
+    fault: 'none',
+    phase: 'at-setpoint',
+    pwmReady: true,
+    sensorStatus: 'ok',
+    sensorValid: true,
+    manualDuty: 42,
+  },
+  manual: {
+    mode: 'manual',
+    temperature: 156.2,
+    output: 42,
+    setpoint: 200,
+    fault: 'none',
+    phase: 'heating',
+    pwmReady: true,
+    sensorStatus: 'ok',
+    sensorValid: true,
+    manualDuty: 42,
+  },
+  off: {
+    mode: 'off',
+    temperature: 46.2,
+    output: 0,
+    setpoint: 200,
+    fault: 'none',
+    phase: 'off',
+    pwmReady: true,
+    sensorStatus: 'ok',
+    sensorValid: true,
+    manualDuty: 42,
+  },
+  cooling: {
+    mode: 'off',
+    temperature: 168.4,
+    output: 0,
+    setpoint: 200,
+    fault: 'none',
+    phase: 'cooling',
+    pwmReady: true,
+    sensorStatus: 'ok',
+    sensorValid: true,
+    manualDuty: 42,
+  },
+  runaway: {
+    mode: 'pid',
+    temperature: 111.8,
+    output: 0,
+    setpoint: 200,
+    fault: 'runaway',
+    phase: 'fault',
+    pwmReady: true,
+    sensorStatus: 'ok',
+    sensorValid: true,
+    manualDuty: 42,
+  },
+  overtemp: {
+    mode: 'pid',
+    temperature: 262.4,
+    output: 0,
+    setpoint: 200,
+    fault: 'overtemp',
+    phase: 'fault',
+    pwmReady: true,
+    sensorStatus: 'ok',
+    sensorValid: true,
+    manualDuty: 42,
+  },
+  'sensor-open': {
+    mode: 'pid',
+    temperature: null,
+    output: 0,
+    setpoint: 200,
+    fault: 'sensor-open',
+    phase: 'fault',
+    pwmReady: true,
+    sensorStatus: 'open',
+    sensorValid: false,
+    manualDuty: 42,
+  },
+  'pwm-failure': {
+    mode: 'pid',
+    temperature: 92.6,
+    output: 0,
+    setpoint: 200,
+    fault: 'pwm-failure',
+    phase: 'fault',
+    pwmReady: false,
+    sensorStatus: 'ok',
+    sensorValid: true,
+    manualDuty: 42,
+  },
+  stale: {
+    mode: 'pid',
+    temperature: 187.4,
+    output: 73.2,
+    setpoint: 200,
+    fault: 'none',
+    phase: 'heating',
+    pwmReady: true,
+    sensorStatus: 'ok',
+    sensorValid: true,
+    manualDuty: 42,
+  },
+};
+
+class Simulator {
+  scenario: Scenario = 'heating';
+  uptime = 206_150;
+  seq = 4123;
+
+  mode: Mode = 'pid';
+  fault = 'none';
+  setpoint = 200;
+  maxTemperature = 250;
+  outputLimit = 100;
+  sensorOffset = 0;
+  ntcPullupOhms = 4700;
+  kp = 8;
+  ki = 0.2;
+  kd = 40;
+  manualDuty = 42;
+
+  temperature: number | null = 187.4;
+  baseTemperature = 187.4;
+  baseOutput = 73.2;
+  output = 73.2;
+  phase: State['phase'] = 'heating';
+  pwmReady = true;
+  sensorStatus = 'ok';
+  sensorValid = true;
+
+  samples: Sample[] = [];
+  logs: LogEntry[] = [];
+  logSeq = 800;
+
+  private clients = new Set<ServerResponse>();
+  private staleAt = 0;
+  private staleTripped = false;
+
+  constructor() {
+    this.seed();
+  }
+
+  useScenario(scenario: Scenario | null): void {
+    if (!scenario || scenario === this.scenario) return;
+    this.scenario = scenario;
+    this.seed();
+  }
+
+  private seed(): void {
+    const seed = SEEDS[this.scenario];
+    this.mode = seed.mode;
+    this.fault = seed.fault;
+    this.setpoint = seed.setpoint;
+    this.temperature = seed.temperature;
+    this.baseTemperature = seed.temperature ?? 25;
+    this.output = seed.output;
+    this.baseOutput = seed.output;
+    this.phase = seed.phase;
+    this.pwmReady = seed.pwmReady;
+    this.sensorStatus = seed.sensorStatus;
+    this.sensorValid = seed.sensorValid;
+    this.manualDuty = seed.manualDuty;
+    this.staleAt = Date.now() + 3_000;
+    this.staleTripped = false;
+    this.seedSamples();
+    this.seedLogs();
+  }
+
+  private seedSamples(): void {
+    this.samples = [];
+    const count = Math.floor(HISTORY_MS / TICK_MS);
+    const end = this.uptime;
+    const start = end - HISTORY_MS;
+    const base = this.baseTemperature;
+    const startOffset =
+      this.scenario === 'heating'
+        ? 24
+        : this.scenario === 'manual'
+          ? 18
+          : this.scenario === 'setpoint'
+            ? 3.4
+            : this.scenario === 'cooling'
+              ? 22
+              : this.scenario === 'off'
+                ? 14
+                : 6;
+    const startOutput =
+      this.scenario === 'heating'
+        ? 96
+        : this.scenario === 'manual'
+          ? this.baseOutput
+          : this.scenario === 'setpoint'
+            ? 31
+            : this.scenario === 'cooling' || this.scenario === 'off'
+              ? 0
+              : this.baseOutput;
+    for (let i = 0; i < count; i += 1) {
+      const t = start + i * TICK_MS;
+      const progress = i / Math.max(1, count - 1);
+      const eased = 1 - (1 - progress) ** 2;
+      const temp = base - startOffset * (1 - eased) + Math.sin(t / 4_200) * 0.08;
+      const output = startOutput + (this.baseOutput - startOutput) * eased;
+      this.samples.push({
+        t,
+        temp: round(temp, 2),
+        sp: this.setpoint,
+        out: round(this.phase === 'fault' ? 0 : output, 1),
+        duty: Math.round((this.phase === 'fault' ? 0 : output) * 2.55),
+      });
+    }
+  }
+
+  private seedLogs(): void {
+    const messages: Array<[string, string]> = [
+      ['info', 'mock controller online'],
+      ['info', 'NVS settings loaded'],
+      ['info', 'wifi connected · 192.168.1.42'],
+      ['ok', 'control loop started at 20 Hz'],
+      ['info', this.mode === 'manual' ? 'mode = manual' : this.mode === 'off' ? 'mode = off' : 'mode = pid'],
+    ];
+    if (this.fault !== 'none') {
+      messages.push(['error', `latched fault: ${this.fault}`]);
+      messages.push(['warn', 'heating disabled until reboot']);
+    }
+    this.logSeq = 800;
+    this.logs = messages.map(([level, text], index) => ({
+      seq: this.logSeq++,
+      ts: this.uptime - (messages.length - index) * 900,
+      level,
+      text,
+    }));
+  }
+
+  tick(): void {
+    this.uptime += TICK_MS;
+    this.seq += 1;
+
+    if (this.scenario === 'stale' && Date.now() >= this.staleAt && !this.staleTripped) {
+      this.staleTripped = true;
+      for (const client of this.clients) client.end();
+      this.clients.clear();
+    }
+
+    if (!this.staleTripped) {
+      this.step();
+      const state = this.state();
+      const sample = this.sample();
+      this.samples.push(sample);
+      if (this.samples.length > MAX_SAMPLES) this.samples.splice(0, this.samples.length - MAX_SAMPLES);
+      this.broadcast('state', state);
+      this.broadcast('samples', [sample]);
+      if (this.seq % 8 === 0) {
+        this.addLog('info', `t ${round(this.temperature ?? 0, 1)} °C · sp ${round(this.setpoint, 0)} °C · out ${round(this.output, 1)} %`);
+      }
+    }
+  }
+
+  private step(): void {
+    const wave = Math.sin(this.uptime / 4_800);
+    if (this.sensorValid && this.temperature !== null) {
+      this.temperature = this.baseTemperature + wave * 0.18;
+    }
+    this.output = round(clamp(this.baseOutput + Math.sin(this.uptime / 3_700) * 0.25, 0, this.outputLimit), 1);
+    if (this.mode === 'manual' && this.fault === 'none') {
+      this.output = clamp(this.manualDuty, 0, this.outputLimit);
+    }
+    if (this.mode === 'off' || this.fault !== 'none' || !this.pwmReady) {
+      this.output = 0;
+    }
+    if (this.fault === 'none' && this.pwmReady && this.sensorValid) {
+      const error = this.setpoint - (this.temperature ?? this.setpoint);
+      this.phase = this.mode === 'off'
+        ? this.temperature !== null && this.temperature > 50
+          ? 'cooling'
+          : 'off'
+        : Math.abs(error) < 1
+          ? 'at-setpoint'
+          : this.temperature !== null && this.temperature < this.setpoint
+            ? 'heating'
+            : 'cooling';
+    } else {
+      this.phase = 'fault';
+    }
+  }
+
+  private sample(): Sample {
+    return {
+      t: this.uptime,
+      temp: round(this.temperature ?? 0, 2),
+      sp: round(this.setpoint, 2),
+      out: round(this.output, 1),
+      duty: this.duty(),
+    };
+  }
+
+  private duty(): number {
+    if (this.fault !== 'none' || !this.pwmReady) return 0;
+    return Math.round((this.output / 100) * 255);
+  }
+
+  state(): State {
+    const error = this.temperature === null ? 0 : this.setpoint - this.temperature;
+    const p = round(this.kp * error, 2);
+    const i = round(this.ki * error * 0.7, 2);
+    const d = round(-this.kd * 0.74 + Math.sin(this.uptime / 2_100) * 1.4, 2);
+    const saturated = this.output >= this.outputLimit - 0.05;
+    return {
+      seq: this.seq,
+      uptime: this.uptime,
+      mode: this.mode,
+      phase: this.phase,
+      fault: this.fault,
+      setpoint: round(this.setpoint, 1),
+      temperature: this.temperature === null ? null : round(this.temperature, 2),
+      temperatureRaw: this.temperature === null ? null : round(this.temperature - 0.3, 2),
+      output: round(this.output, 1),
+      duty: this.duty(),
+      heaterOn: this.mode !== 'off' && this.output > 0 && this.fault === 'none' && this.pwmReady,
+      pwmReady: this.pwmReady,
+      maxTemperature: this.maxTemperature,
+      loopHz: 20,
+      pid: {
+        kp: this.kp,
+        ki: this.ki,
+        kd: this.kd,
+        p,
+        i,
+        d,
+        saturated,
+      },
+      sensor: {
+        status: this.sensorStatus,
+        valid: this.sensorValid,
+        adcMv: this.sensorValid ? 985 : 3300,
+        adcRaw: this.sensorValid ? 1222 : 4095,
+        resistance: this.sensorValid ? 2000 : null,
+      },
+      system: {
+        freeHeap: 181_500 + (this.seq % 9) * 37,
+        minFreeHeap: 170_048,
+        heapFragmentation: 3,
+        wifi: 'connected',
+        rssi: -54 + (this.seq % 5) - 2,
+        ip: '192.168.1.42',
+        hostname: 'fruitsnack',
+      },
+    };
+  }
+
+  config(): Config {
+    return {
+      hostname: 'fruitsnack',
+      wifiSsid: 'workshop',
+      wifiConfigured: true,
+      setpoint: round(this.setpoint, 1),
+      maxTemperature: this.maxTemperature,
+      outputLimit: this.outputLimit,
+      sensorOffset: this.sensorOffset,
+      ntcPullupOhms: this.ntcPullupOhms,
+      kp: this.kp,
+      ki: this.ki,
+      kd: this.kd,
+    };
+  }
+
+  info(): Info {
+    return {
+      firmware: 'FruitSnack',
+      version: '2.0.0',
+      chip: 'ESP32-S3',
+      sdk: 'v5.5.4',
+      core: '3.3.8',
+      heapSize: 327_680,
+      freeHeap: 181_948,
+      minFreeHeap: 170_048,
+      flashSize: 8_388_608,
+      psramSize: 2_097_152,
+      uptime: this.uptime,
+      ip: '192.168.1.42',
+      rssi: -54,
+      hostname: 'fruitsnack',
+      wifi: 'connected',
+      dashboard: true,
+      littlefsTotal: 2_031_616,
+      littlefsUsed: 188_837,
+    };
+  }
+
+  telemetry(since: number, limit: number): Sample[] {
+    return this.samples.filter((sample) => sample.t > since).slice(-limit);
+  }
+
+  logsSince(since: number): LogEntry[] {
+    return this.logs.filter((line) => line.seq > since);
+  }
+
+  setSetpoint(value: number): number {
+    this.setpoint = clamp(value, 0, this.maxTemperature);
+    if (this.mode === 'pid') {
+      this.baseTemperature = clamp(this.setpoint - 12.6, 20, this.maxTemperature);
+      this.baseOutput = clamp((this.setpoint - this.baseTemperature) * 5.8, 0, this.outputLimit);
+    }
+    this.addLog('info', `setpoint = ${round(this.setpoint, 1)} °C`);
+    return this.setpoint;
+  }
+
+  setMode(mode: Mode): void {
+    this.mode = mode;
+    if (mode === 'off') {
+      this.baseOutput = 0;
+      this.baseTemperature = clamp(this.temperature ?? 25, 20, 90);
+    } else if (mode === 'manual') {
+      this.baseOutput = this.manualDuty;
+      this.baseTemperature = clamp(25 + this.manualDuty * 1.4, 25, this.maxTemperature - 10);
+    } else {
+      this.baseTemperature = clamp(this.setpoint - 12.6, 20, this.maxTemperature);
+      this.baseOutput = clamp((this.setpoint - this.baseTemperature) * 5.8, 0, this.outputLimit);
+    }
+    this.addLog('ok', `mode = ${mode}`);
+  }
+
+  setManual(value: number): number {
+    this.manualDuty = clamp(value, 0, 100);
+    if (this.mode === 'manual') {
+      this.baseOutput = this.manualDuty;
+      this.baseTemperature = clamp(25 + this.manualDuty * 1.4, 25, this.maxTemperature - 10);
+    }
+    this.addLog('info', `manual duty = ${round(this.manualDuty, 1)} %`);
+    return this.manualDuty;
+  }
+
+  setPid(kp: number, ki: number, kd: number): void {
+    this.kp = kp;
+    this.ki = ki;
+    this.kd = kd;
+    this.addLog('ok', `pid = ${kp} / ${ki} / ${kd}`);
+  }
+
+  patchConfig(patch: Partial<Config>): void {
+    if (typeof patch.maxTemperature === 'number') this.maxTemperature = patch.maxTemperature;
+    if (typeof patch.outputLimit === 'number') this.outputLimit = patch.outputLimit;
+    if (typeof patch.sensorOffset === 'number') this.sensorOffset = patch.sensorOffset;
+    if (typeof patch.ntcPullupOhms === 'number') this.ntcPullupOhms = patch.ntcPullupOhms;
+    if (typeof patch.setpoint === 'number') this.setpoint = patch.setpoint;
+    this.addLog('ok', 'configuration saved');
+  }
+
+  reboot(): void {
+    this.uptime = 0;
+    this.seq = 0;
+    this.baseTemperature = 24;
+    this.temperature = 24;
+    this.output = 0;
+    this.baseOutput = 0;
+    this.mode = 'off';
+    this.fault = 'none';
+    this.phase = 'off';
+    this.samples = [];
+    this.seedLogs();
+    this.addLog('warn', 'mock reboot requested');
+    this.broadcast('state', this.state());
+  }
+
+  addLog(level: string, text: string): void {
+    const entry: LogEntry = {
+      seq: this.logSeq++,
+      ts: this.uptime,
+      level,
+      text,
+    };
+    this.logs.push(entry);
+    if (this.logs.length > MAX_LOGS) this.logs.splice(0, this.logs.length - MAX_LOGS);
+    this.broadcast('log', entry);
+  }
+
+  isStale(): boolean {
+    return this.scenario === 'stale' && Date.now() >= this.staleAt;
+  }
+
+  attach(res: ServerResponse): void {
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+    res.write(': mock event stream\n\n');
+    this.send(res, 'hello', { mock: true, scenario: this.scenario });
+    this.send(res, 'state', this.state());
+    this.send(res, 'samples', this.samples.slice(-400));
+    this.send(res, 'log', this.logs[this.logs.length - 1]);
+    this.clients.add(res);
+  }
+
+  detach(res: ServerResponse): void {
+    this.clients.delete(res);
+  }
+
+  private send(res: ServerResponse, event: string, payload: unknown): void {
+    res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
+  }
+
+  broadcast(event: string, payload: unknown): void {
+    if (this.clients.size === 0) return;
+    const frame = `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;
+    for (const client of this.clients) {
+      try {
+        client.write(frame);
+      } catch {
+        this.clients.delete(client);
+      }
+    }
+  }
+}
+
+function scenarioFromRequest(req: IncomingMessage, url: URL): Scenario | null {
+  const direct = url.searchParams.get('scenario');
+  if (isScenario(direct)) return direct;
+  const referer = req.headers.referer;
+  if (!referer) return null;
+  try {
+    const scenario = new URL(referer).searchParams.get('scenario');
+    return isScenario(scenario) ? scenario : null;
+  } catch {
+    return null;
+  }
+}
+
+async function handleApi(
+  sim: Simulator,
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+): Promise<void> {
+  const scenario = scenarioFromRequest(req, url);
+  sim.useScenario(scenario);
+
+  if (sim.isStale()) {
+    if (url.pathname === '/api/events') {
+      res.statusCode = 503;
+      res.end();
+      return;
+    }
+    json(res, 503, { error: 'mock link is stale' });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/state') {
+    json(res, 200, sim.state());
+    return;
+  }
+  if (req.method === 'GET' && url.pathname === '/api/config') {
+    json(res, 200, sim.config());
+    return;
+  }
+  if (req.method === 'GET' && url.pathname === '/api/info') {
+    json(res, 200, sim.info());
+    return;
+  }
+  if (req.method === 'GET' && url.pathname === '/api/telemetry') {
+    const since = Number(url.searchParams.get('since') ?? 0);
+    const limit = clamp(Number(url.searchParams.get('limit') ?? 400), 1, 1_200);
+    json(res, 200, { samples: sim.telemetry(Number.isFinite(since) ? since : 0, limit) });
+    return;
+  }
+  if (req.method === 'GET' && url.pathname === '/api/logs') {
+    const since = Number(url.searchParams.get('since') ?? 0);
+    json(res, 200, { lines: sim.logsSince(Number.isFinite(since) ? since : 0) });
+    return;
+  }
+  if (req.method === 'GET' && url.pathname === '/api/events') {
+    sim.attach(res);
+    req.on('close', () => sim.detach(res));
+    return;
+  }
+
+  if (req.method === 'POST') {
+    const raw = await readBody(req);
+    let body: Record<string, unknown> = {};
+    try {
+      body = raw.length > 0 ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    } catch {
+      json(res, 400, { error: 'invalid JSON' });
+      return;
+    }
+
+    if (url.pathname === '/api/setpoint') {
+      const value = Number(body.value);
+      if (!Number.isFinite(value)) {
+        json(res, 400, { error: 'value required' });
+        return;
+      }
+      const setpoint = sim.setSetpoint(value);
+      json(res, 200, { ok: true, text: `setpoint = ${round(setpoint, 1)} °C` });
+      return;
+    }
+    if (url.pathname === '/api/mode') {
+      const mode = body.mode;
+      if (mode !== 'off' && mode !== 'pid' && mode !== 'manual') {
+        json(res, 400, { error: 'mode must be off, pid or manual' });
+        return;
+      }
+      if (sim.fault !== 'none' && mode !== 'off') {
+        json(res, 409, { ok: false, error: `heating disabled: ${sim.fault}`, text: `heating disabled: ${sim.fault}` });
+        return;
+      }
+      sim.setMode(mode);
+      json(res, 200, { ok: true, text: `mode = ${mode}` });
+      return;
+    }
+    if (url.pathname === '/api/manual') {
+      const duty = Number(body.duty);
+      if (!Number.isFinite(duty)) {
+        json(res, 400, { error: 'duty required' });
+        return;
+      }
+      const applied = sim.setManual(duty);
+      json(res, 200, { ok: true, text: `manual duty = ${round(applied, 1)} %` });
+      return;
+    }
+    if (url.pathname === '/api/pid') {
+      const kp = Number(body.kp);
+      const ki = Number(body.ki);
+      const kd = Number(body.kd);
+      if (!Number.isFinite(kp) || !Number.isFinite(ki) || !Number.isFinite(kd)) {
+        json(res, 400, { error: 'kp, ki and kd required' });
+        return;
+      }
+      sim.setPid(kp, ki, kd);
+      json(res, 200, { ok: true, text: 'PID gains updated' });
+      return;
+    }
+    if (url.pathname === '/api/config') {
+      sim.patchConfig(body as Partial<Config>);
+      json(res, 200, { ok: true });
+      return;
+    }
+    if (url.pathname === '/api/console') {
+      const command = String(body.command ?? '').trim();
+      const reply = consoleReply(command, sim);
+      json(res, 200, reply);
+      return;
+    }
+    if (url.pathname === '/api/reboot') {
+      sim.reboot();
+      json(res, 200, { ok: true });
+      return;
+    }
+  }
+
+  json(res, 404, { error: 'not found' });
+}
+
+function consoleReply(command: string, sim: Simulator): { ok: boolean; text: string } {
+  if (command === 'status') {
+    const state = sim.state();
+    const temp = state.temperature === null ? '--' : round(state.temperature, 1).toFixed(1);
+    return {
+      ok: true,
+      text:
+        `mode=${state.mode} temp=${temp} ` +
+        `setpoint=${round(state.setpoint ?? 0, 1)} output=${round(state.output ?? 0, 1)}% ` +
+        `fault=${state.fault} wifi=${state.system.wifi}`,
+    };
+  }
+  if (command === 'help') {
+    return {
+      ok: true,
+      text: 'commands: status, info, help, wifi status, pid, setpoint <C>, mode <off|pid|manual>',
+    };
+  }
+  if (command === 'info') {
+    return {
+      ok: true,
+      text: 'FruitSnack 2.0.0 · ESP32-S3 · heap 178 KiB · wifi connected · 192.168.1.42',
+    };
+  }
+  if (command.startsWith('wifi')) {
+    return { ok: true, text: 'wifi connected · ssid=workshop · rssi=-54 dBm · ip=192.168.1.42' };
+  }
+  if (command.startsWith('setpoint')) {
+    const value = Number(command.split(/\s+/)[1]);
+    if (Number.isFinite(value)) return { ok: true, text: `setpoint = ${round(value, 1)} °C` };
+  }
+  if (command === 'reboot') {
+    return { ok: true, text: 'reboot requested' };
+  }
+  return { ok: false, text: `unknown command: ${command}` };
+}
+
+const MOCK_STYLE = `
+<style id="mock-dock-style">
+  #mock-dock {
+    position: relative;
+    z-index: 120;
+    margin-left: 2px;
+    color: #c8ced8;
+    font: 9px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  #mock-dock .mock-toggle {
+    display: inline-flex;
+    height: 30px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 9px;
+    border: 1px solid #2a3039;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.02);
+    color: #9aa3af;
+    cursor: pointer;
+    font: inherit;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  #mock-dock .mock-toggle:hover { border-color: #3b4350; background: rgba(255, 255, 255, 0.045); color: #d5dbe4; }
+  #mock-dock .mock-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #f5a524;
+    box-shadow: 0 0 8px rgba(245, 165, 36, 0.55);
+  }
+  #mock-dock .mock-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    display: grid;
+    gap: 1px;
+    width: 176px;
+    padding: 5px;
+    border: 1px solid #2a3039;
+    border-radius: 10px;
+    background: #0d0f13;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  }
+  #mock-dock .mock-menu[hidden] { display: none; }
+  #mock-dock .mock-menu button {
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #9aa3af;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+  }
+  #mock-dock .mock-menu button:hover { background: #171b21; color: #f2f4f7; }
+  #mock-dock .mock-menu button[data-active="true"] { background: #1d222a; color: #f5a524; }
+  #mock-dock .mock-note {
+    padding: 4px 8px 5px;
+    color: #616a76;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  @media (max-width: 900px) {
+    #mock-dock .mock-label { display: none; }
+    #mock-dock .mock-toggle { width: 34px; justify-content: center; padding: 0; }
+  }
+</style>`;
+
+const MOCK_HTML = `
+<div id="mock-dock">
+  <button type="button" class="mock-toggle"><span class="mock-dot"></span><span class="mock-label">MOCK</span> ▾</button>
+  <div class="mock-menu" hidden>
+    <span class="mock-note">Scenario</span>
+    ${(Object.keys(SCENARIO_LABELS) as Scenario[])
+      .map((scenario) => `<button type="button" data-scenario="${scenario}">${SCENARIO_LABELS[scenario]}</button>`)
+      .join('')}
+  </div>
+</div>`;
+
+const MOCK_SCRIPT = `
+<script>
+  (() => {
+    const params = new URLSearchParams(location.search);
+    const dock = document.getElementById('mock-dock');
+    if (!dock) return;
+    if (params.get('mock') === '0') {
+      dock.hidden = true;
+      return;
+    }
+    const actions = document.querySelector('.topbar-actions');
+    if (actions) actions.appendChild(dock);
+    const current = params.get('scenario') || 'heating';
+    const toggle = dock.querySelector('.mock-toggle');
+    const menu = dock.querySelector('.mock-menu');
+    const label = dock.querySelector('.mock-label');
+    dock.title = 'Mock data scenario';
+    toggle.setAttribute('aria-label', 'Mock scenario: ' + current);
+    if (label) label.textContent = 'MOCK · ' + current;
+    dock.querySelectorAll('[data-scenario]').forEach((button) => {
+      if (button.dataset.scenario === current) button.dataset.active = 'true';
+      button.addEventListener('click', () => {
+        const next = new URL(location.href);
+        next.searchParams.set('scenario', button.dataset.scenario);
+        location.href = next.toString();
+      });
+    });
+    toggle.addEventListener('click', () => { menu.hidden = !menu.hidden; });
+    document.addEventListener('click', (event) => {
+      if (!dock.contains(event.target)) menu.hidden = true;
+    });
+  })();
+</script>`;
+
+export function mockApiPlugin(): Plugin {
+  const sim = new Simulator();
+  let timer: ReturnType<typeof setInterval> | undefined;
+
+  const install = (server: ViteDevServer): void => {
+    timer = setInterval(() => sim.tick(), TICK_MS);
+    server.httpServer?.on('close', () => {
+      if (timer) clearInterval(timer);
+      timer = undefined;
+    });
+    server.middlewares.use((req, res, next) => {
+      let url: URL;
+      try {
+        url = new URL(req.url ?? '/', 'http://localhost');
+      } catch {
+        next();
+        return;
+      }
+      if (!url.pathname.startsWith('/api/')) {
+        next();
+        return;
+      }
+      handleApi(sim, req, res, url).catch((error: unknown) => {
+        if (!res.headersSent) {
+          json(res, 500, { error: error instanceof Error ? error.message : String(error) });
+        } else {
+          res.end();
+        }
+      });
+    });
+  };
+
+  return {
+    name: 'fruitsnack-mock-api',
+    apply: 'serve',
+    configureServer(server) {
+      install(server);
+    },
+    transformIndexHtml(html) {
+      return html.replace('</body>', `${MOCK_STYLE}${MOCK_HTML}${MOCK_SCRIPT}</body>`);
+    },
+  };
+}
