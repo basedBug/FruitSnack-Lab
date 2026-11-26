@@ -48,8 +48,7 @@ void App::begin() {
   controller_.begin(settings, static_cast<uint8_t>(PIN_NTC),
                     static_cast<uint8_t>(PIN_HEATER_PWM), HEATER_PWM_FREQ_HZ,
                     HEATER_PWM_BITS);
-  led_.begin(static_cast<uint8_t>(PIN_STATUS_LED), STATUS_LED_COUNT,
-             STATUS_LED_BRIGHTNESS);
+  led_.begin();
   wifi_.begin(settings);
 
   commands_.begin(
