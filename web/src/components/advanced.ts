@@ -50,6 +50,7 @@ export class AdvancedView {
   private readonly main = need<HTMLElement>('main');
   private lastFocus: HTMLElement | null = null;
   private lastUptime: number | null = null;
+  private appliedGains: { kp: number; ki: number; kd: number } | null = null;
 
   private readonly gainKp = need<HTMLInputElement>('gain-kp');
   private readonly gainKi = need<HTMLInputElement>('gain-ki');
@@ -71,9 +72,9 @@ export class AdvancedView {
     need<HTMLButtonElement>('save-gains').addEventListener('click', () => {
       void this.saveGains();
     });
-    need<HTMLButtonElement>('reset-gains').addEventListener('click', () =>
-      this.fillConfig(store.config, 'saved'),
-    );
+    need<HTMLButtonElement>('reset-gains').addEventListener('click', () => {
+      void this.resetGains();
+    });
     need<HTMLButtonElement>('save-cal').addEventListener('click', () => {
       void this.saveCalibration();
     });
@@ -197,7 +198,10 @@ export class AdvancedView {
   private syncAfterReboot(state: State): void {
     const rebooted = this.lastUptime !== null && state.uptime + 2000 < this.lastUptime;
     this.lastUptime = state.uptime;
-    if (rebooted) this.fillConfig(store.config);
+    if (rebooted) {
+      this.appliedGains = null;
+      this.fillConfig(store.config);
+    }
   }
 
   private renderGainNote(): void {
@@ -272,11 +276,14 @@ export class AdvancedView {
     const gains = this.readGains();
     if (!gains) return;
 
+    const previous = this.appliedGains;
+    this.appliedGains = gains;
     try {
       await api.postPid(gains.kp, gains.ki, gains.kd, false);
       toast('PID gains applied · not saved', 'info');
       this.renderGainNote();
     } catch (error) {
+      this.appliedGains = previous;
       toast(errorText(error), 'error');
       this.fillConfig(store.config);
     }
@@ -286,12 +293,44 @@ export class AdvancedView {
     const gains = this.readGains();
     if (!gains) return;
 
+    this.appliedGains = gains;
     try {
       await api.postPid(gains.kp, gains.ki, gains.kd, true);
+      this.appliedGains = null;
       toast('PID gains saved', 'success');
       const config = await api.getConfig();
       store.setConfig(config);
       this.fillConfig(config, 'saved');
+    } catch (error) {
+      toast(errorText(error), 'error');
+      this.fillConfig(store.config);
+    }
+  }
+
+  private async resetGains(): Promise<void> {
+    const saved = store.config;
+    if (!saved) {
+      toast('Saved gains are unavailable', 'warn');
+      return;
+    }
+    const kp = saved.kp;
+    const ki = saved.ki;
+    const kd = saved.kd;
+    if (!isGain(kp) || !isGain(ki) || !isGain(kd)) {
+      toast('Saved gains are unavailable', 'warn');
+      return;
+    }
+
+    this.fillConfig(saved, 'saved');
+
+    const active = store.state?.pid;
+    const activeDiffers = active !== undefined && gainsDiffer(active, saved);
+    if (this.appliedGains === null && !activeDiffers) return;
+
+    try {
+      await api.postPid(kp, ki, kd, false);
+      this.appliedGains = null;
+      toast('Gains reset to saved values', 'info');
     } catch (error) {
       toast(errorText(error), 'error');
       this.fillConfig(store.config);
