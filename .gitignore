@@ -25,11 +25,14 @@ venv/
 .DS_Store
 Thumbs.db
 
-# Host-side simulation / verification artefacts
-tools/sim/*.exe
-tools/sim/*.o
-tools/sim/*.txt
-tools/protocol_log.txt
+# Frontend build tooling
+web/node_modules/
+web/dist/
+web/.vite/
+
+# Host-side verification artefacts
+tools/*.log
+native_test.log
 
 # MATLAB logger output
 matlab/runs/
