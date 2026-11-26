@@ -29,6 +29,8 @@ See [`docs/hardware.md`](docs/hardware.md) for the divider math, safety notes an
 
 ## Build and flash
 
+Builds are pinned to pioarduino `55.03.313` (Arduino core 3.3.13, ESP-IDF 5.5.6, Xtensa GCC 14.4.0, esptool 5.6.0) for reproducibility.
+
 The default environment is `esp32s3_n8r2`:
 
 ```bash
