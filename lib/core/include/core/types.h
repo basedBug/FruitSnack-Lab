@@ -12,11 +12,10 @@ enum class Mode : uint8_t { Off = 0, Pid = 1, Manual = 2 };
 
 enum class Phase : uint8_t {
   Off = 0,
-  Idle = 1,
-  Heating = 2,
-  AtSetpoint = 3,
-  Cooling = 4,
-  Fault = 5,
+  Heating = 1,
+  AtSetpoint = 2,
+  Cooling = 3,
+  Fault = 4,
 };
 
 enum class FaultReason : uint8_t {
@@ -129,7 +128,6 @@ inline const char *modeName(Mode mode) {
 inline const char *phaseName(Phase phase) {
   switch (phase) {
     case Phase::Off: return "off";
-    case Phase::Idle: return "idle";
     case Phase::Heating: return "heating";
     case Phase::AtSetpoint: return "at-setpoint";
     case Phase::Cooling: return "cooling";

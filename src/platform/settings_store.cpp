@@ -68,7 +68,7 @@ bool SettingsStore::saveNow() {
 
   if (mutex_ != nullptr) xSemaphoreTake(mutex_, portMAX_DELAY);
   const size_t written =
-      mounted_ ? preferences_.putBytes(SETTINGS_KEY, &current_, sizeof(current_)) : 0;
+      preferences_.putBytes(SETTINGS_KEY, &current_, sizeof(current_));
   const bool ok = written == sizeof(current_);
   if (ok) {
     dirty_ = false;

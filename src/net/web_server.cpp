@@ -40,13 +40,9 @@ void WebServer::begin(SettingsStore &settings, WifiService &wifi, Logger &logger
 
   mounted_ = LittleFS.begin(false, "/littlefs", 10, "storage");
   if (!mounted_) {
-    mounted_ = LittleFS.begin(false, "/littlefs", 10, "littlefs");
-  }
-  if (!mounted_) {
-    mounted_ = LittleFS.begin(false, "/littlefs", 10, "spiffs");
-  }
-  if (!mounted_) {
-    gLogger.error("littlefs: mount failed, the dashboard is unavailable");
+    gLogger.error(
+        "littlefs: mount failed on partition 'storage', the dashboard is "
+        "unavailable");
   }
 
   events_.onConnect([this](AsyncEventSourceClient *client) {

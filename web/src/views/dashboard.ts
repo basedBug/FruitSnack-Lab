@@ -48,8 +48,6 @@ function phaseLabel(state: State): string {
   switch (state.phase) {
     case 'at-setpoint':
       return 'at setpoint';
-    case 'idle':
-      return 'idle';
     default:
       return state.phase;
   }
@@ -58,7 +56,7 @@ function phaseLabel(state: State): string {
 function visualPhase(state: State): string {
   if (state.fault !== 'none' || !state.pwmReady || state.phase === 'fault') return 'fault';
   if (state.mode === 'manual') return 'manual';
-  return state.phase === 'idle' ? 'off' : state.phase;
+  return state.phase;
 }
 
 function sensorLabel(state: State): string {

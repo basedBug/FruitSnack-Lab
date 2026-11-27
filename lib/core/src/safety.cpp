@@ -63,8 +63,6 @@ FaultReason Safety::evaluate(const SafetyInput &input) {
   if (input.mode == Mode::Pid) {
     demand = input.outputPct >= kRunawayPidMinOutputPct &&
              input.setpointC - input.temperatureC >= kRunawayPidMinErrorC;
-    windowMs = kRunawayPidWindowMs;
-    minRiseC = kRunawayPidMinRiseC;
   } else if (input.mode == Mode::Manual) {
     demand = input.outputPct >= kRunawayManualMinOutputPct &&
              input.temperatureC < kRunawayManualMaxTempC;

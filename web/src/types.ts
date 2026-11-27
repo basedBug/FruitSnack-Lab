@@ -1,5 +1,5 @@
 export type Mode = 'off' | 'pid' | 'manual';
-export type Phase = 'off' | 'idle' | 'heating' | 'at-setpoint' | 'cooling' | 'fault';
+export type Phase = 'off' | 'heating' | 'at-setpoint' | 'cooling' | 'fault';
 export type Fault =
   | 'none'
   | 'sensor-short'

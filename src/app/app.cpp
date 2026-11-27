@@ -75,6 +75,7 @@ void App::begin() {
 
   lastStateChangeMs_ = millis();
   lastLedMs_ = millis();
+  bootLedStartMs_ = millis();
 
   const BaseType_t controlOk = xTaskCreatePinnedToCore(
       controlTaskEntry, "control", 8192, this, 3, nullptr, 1);
@@ -125,11 +126,6 @@ void App::runControl() {
 void App::runIo() {
   for (;;) {
     const uint32_t now = millis();
-
-    if (!bootLedStarted_) {
-      bootLedStarted_ = true;
-      bootLedStartMs_ = now;
-    }
 
     settingsStore_.loop(now);
     const uint32_t revision = settingsStore_.revision();

@@ -63,10 +63,6 @@ Rgb breathe(const Rgb &frame, uint32_t nowMs, uint32_t periodMs) {
   return triangleWave(frame, nowMs, periodMs, 0.25f);
 }
 
-Rgb pulse(const Rgb &frame, uint32_t nowMs, uint32_t periodMs, float minScale) {
-  return triangleWave(frame, nowMs, periodMs, minScale);
-}
-
 Rgb pulseAmber(uint32_t nowMs, float outputPct) {
   if (outputPct < 0.0f) outputPct = 0.0f;
   if (outputPct > 100.0f) outputPct = 100.0f;
@@ -120,7 +116,6 @@ Rgb thermalFrame(const core::State &state, uint32_t nowMs,
       return kGreen;
     case core::Phase::Cooling:
       return kCyan;
-    case core::Phase::Idle:
     case core::Phase::Off:
     default:
       return idleFrame(dashboardConnected, nowMs);
@@ -150,7 +145,7 @@ Rgb frameFor(const StatusLed::Inputs &inputs) {
     return breathe(kPurple, nowMs, kApBreathMs);
   }
   if (inputs.wifi == core::WifiState::Connecting) {
-    return pulse(kAmber, nowMs, kConnectingPulseMs, 0.2f);
+    return triangleWave(kAmber, nowMs, kConnectingPulseMs, 0.2f);
   }
 
   Rgb base = thermalFrame(state, nowMs, inputs.dashboardConnected);

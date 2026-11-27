@@ -23,15 +23,6 @@ float median(float *values, size_t count) {
   return values[count / 2];
 }
 
-SensorStatus sensorFaultFromStatus(SensorStatus status) {
-  switch (status) {
-    case SensorStatus::Short: return SensorStatus::Short;
-    case SensorStatus::Open: return SensorStatus::Open;
-    case SensorStatus::Range: return SensorStatus::Range;
-    default: return SensorStatus::Range;
-  }
-}
-
 }  // namespace
 
 void Thermistor::setConfig(const NtcConfig &config) {
@@ -132,7 +123,7 @@ SensorReading Thermistor::process(const AdcSample *samples, size_t count) {
       if (reading.status == SensorStatus::BelowRange) anyBelowRange = true;
       ++validCount;
     } else {
-      worstInvalid = sensorFaultFromStatus(reading.status);
+      worstInvalid = reading.status;
     }
   }
 

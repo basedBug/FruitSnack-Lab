@@ -54,7 +54,6 @@ class App {
   uint32_t lastStateChangeMs_ = 0;
   uint32_t bootLedStartMs_ = 0;
   uint32_t lastClientPollMs_ = 0;
-  bool bootLedStarted_ = false;
   size_t dashboardClients_ = 0;
   std::atomic<uint32_t> lastActivityMs_{0};
   volatile bool rebootPending_ = false;
