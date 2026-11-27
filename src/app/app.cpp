@@ -56,7 +56,6 @@ void App::begin() {
 
   uart_.begin(&Serial1, &gLogger);
   uart_.setLineHandler([this](const String &line, String &output) {
-    markActivity();
     const CommandReply reply = commands_.execute(line);
     output = reply.text;
     return reply.ok;
@@ -67,10 +66,7 @@ void App::begin() {
       [this](uint32_t since, core::Sample *out, size_t max) {
         return controller_.copyTelemetrySince(since, out, max);
       },
-      [this](const String &command) {
-        markActivity();
-        return commands_.execute(command);
-      },
+      [this](const String &command) { return commands_.execute(command); },
       [this](const core::Command &command) { return enqueueCommand(command); });
 
   lastStateChangeMs_ = millis();
@@ -135,11 +131,6 @@ void App::runIo() {
     }
     wifi_.loop(now);
 
-    if (now - lastClientPollMs_ >= 500) {
-      lastClientPollMs_ = now;
-      dashboardClients_ = web_.clientCount();
-    }
-
     core::State raw;
     const bool haveState =
         stateQueue_ != nullptr && xQueuePeek(stateQueue_, &raw, 0) == pdTRUE;
@@ -155,18 +146,8 @@ void App::runIo() {
 
     if (now - lastLedMs_ >= 33) {
       lastLedMs_ = now;
-      const uint32_t lastActivity =
-          lastActivityMs_.load(std::memory_order_relaxed);
-      const uint32_t activityAgeMs =
-          lastActivity == 0 ? UINT32_MAX : now - lastActivity;
       const StatusLed::Inputs inputs{
-          raw,
-          wifi_.state(),
-          now,
-          stale,
-          now - bootLedStartMs_ < 600,
-          activityAgeMs,
-          dashboardClients_ > 0,
+          raw, wifi_.state(), now, stale, now - bootLedStartMs_ < 600,
       };
       led_.update(inputs);
     }
@@ -177,13 +158,8 @@ void App::runIo() {
 }
 
 bool App::enqueueCommand(const core::Command &command) {
-  markActivity();
   if (commandQueue_ == nullptr) return false;
   return xQueueSend(commandQueue_, &command, 0) == pdTRUE;
-}
-
-void App::markActivity() {
-  lastActivityMs_.store(millis(), std::memory_order_relaxed);
 }
 
 core::State App::snapshot() {

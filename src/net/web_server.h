@@ -32,7 +32,6 @@ class WebServer {
              StateProvider stateProvider, SampleProvider sampleProvider,
              CommandHandler commandHandler, CommandSink commandSink);
   void loop(uint32_t nowMs);
-  size_t clientCount() const;
 
  private:
   void handleState(AsyncWebServerRequest *request);

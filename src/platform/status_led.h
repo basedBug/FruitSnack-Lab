@@ -16,8 +16,6 @@ class StatusLed {
     uint32_t nowMs = 0;
     bool stale = false;
     bool booting = false;
-    uint32_t activityAgeMs = UINT32_MAX;
-    bool dashboardConnected = false;
   };
 
   static constexpr int16_t kPin = static_cast<int16_t>(PIN_STATUS_LED);

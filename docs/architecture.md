@@ -59,7 +59,7 @@ The heater pin is driven low before LEDC attach. The initial mode is always `off
 6. Apply LEDC duty, derive `heating` / `at-setpoint` / `cooling`, and publish a snapshot.
 7. Push a telemetry sample every 250 ms.
 
-`state.seq` increments once per control cycle. The I/O task uses it to detect a stalled control loop and to switch the LED to the white stale pattern.
+`state.seq` increments once per control cycle. The I/O task uses it to detect a stalled control loop and to fold the LED into the red fault pulse.
 
 ## Safety supervisor
 
@@ -93,7 +93,7 @@ Persisted values: hostname, WiFi credentials, setpoint, max temperature, output 
 
 ## Status LED
 
-`StatusLed::update` maps the control state, WiFi state, boot flag, recent command/API activity and whether an SSE dashboard client is connected to a color and pattern; the same class writes it through Adafruit NeoPixel. The LED is updated by the I/O task, never by the control task. The color table is in `docs/hardware.md`.
+`StatusLed::update` maps the control state, WiFi state and boot flag to a color and pattern; the same class writes it through Adafruit NeoPixel. The vocabulary is deliberately small — fault, at-setpoint, driving, network status, idle — and every pattern is a smooth pulse or breath. The LED is updated by the I/O task, never by the control task. The color table is in `docs/hardware.md`.
 
 ## UART tap
 

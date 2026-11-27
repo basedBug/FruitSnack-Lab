@@ -13,17 +13,16 @@ constexpr Rgb kWhite{255, 255, 255};
 constexpr Rgb kRed{255, 0, 0};
 constexpr Rgb kAmber{255, 120, 0};
 constexpr Rgb kGreen{0, 170, 55};
-constexpr Rgb kCyan{0, 140, 190};
-constexpr Rgb kYellow{190, 150, 0};
-constexpr Rgb kMagenta{200, 0, 120};
 constexpr Rgb kBlue{0, 80, 255};
 constexpr Rgb kPurple{120, 0, 210};
 
-constexpr uint32_t kActivityFlashMs = 200;
-constexpr uint32_t kIdleBreathMs = 2400;
-constexpr uint32_t kApBreathMs = 2000;
+// Fault and driving pulse at about 1 Hz; the network states breathe more
+// slowly. Everything is a smooth triangle wave — the LED never hard-blinks.
+constexpr uint32_t kFaultPulseMs = 1000;
+constexpr uint32_t kDrivingPulseMs = 1000;
 constexpr uint32_t kConnectingPulseMs = 1200;
-constexpr uint32_t kWifiLostPeriodMs = 3000;
+constexpr uint32_t kNoNetworkBreathMs = 2000;
+constexpr uint32_t kIdleBreathMs = 2400;
 
 Rgb scaled(const Rgb &frame, float scale) {
   if (scale <= 0.0f) return kOff;
@@ -35,17 +34,7 @@ Rgb scaled(const Rgb &frame, float scale) {
   };
 }
 
-bool blinkOn(uint32_t nowMs, uint32_t periodMs, uint32_t onMs) {
-  if (periodMs == 0) return false;
-  return (nowMs % periodMs) < onMs;
-}
-
-Rgb blink(uint32_t nowMs, uint32_t periodMs, uint32_t onMs, const Rgb &frame) {
-  return blinkOn(nowMs, periodMs, onMs) ? frame : kOff;
-}
-
-/// Smooth triangle wave between minScale and 1.0. Used for breathing and
-/// pulsing, including the heater-output pulse.
+/// Smooth triangle wave between minScale and 1.0.
 Rgb triangleWave(const Rgb &frame, uint32_t nowMs, uint32_t periodMs,
                  float minScale) {
   if (periodMs < 2) return scaled(frame, minScale);
@@ -63,97 +52,43 @@ Rgb breathe(const Rgb &frame, uint32_t nowMs, uint32_t periodMs) {
   return triangleWave(frame, nowMs, periodMs, 0.25f);
 }
 
-Rgb pulseAmber(uint32_t nowMs, float outputPct) {
-  if (outputPct < 0.0f) outputPct = 0.0f;
-  if (outputPct > 100.0f) outputPct = 100.0f;
-  const uint32_t periodMs =
-      2200 - static_cast<uint32_t>(1700.0f * outputPct / 100.0f);
-  return triangleWave(kAmber, nowMs, periodMs, 0.15f);
-}
-
-Rgb activityFrame(uint32_t ageMs) {
-  if (ageMs >= kActivityFlashMs) return kOff;
-  const float scale = 1.0f - static_cast<float>(ageMs) / kActivityFlashMs;
-  return scaled(kCyan, scale);
-}
-
-Rgb idleFrame(bool dashboardConnected, uint32_t nowMs) {
-  return breathe(dashboardConnected ? kBlue : kGreen, nowMs, kIdleBreathMs);
-}
-
-Rgb faultFrame(const core::State &state, uint32_t nowMs) {
-  switch (state.fault) {
-    case core::FaultReason::Runaway:
-      return blink(nowMs, 200, 100, kRed);
-    case core::FaultReason::Overtemp:
-      return ((nowMs / 250) % 2 == 0) ? kRed : kAmber;
-    case core::FaultReason::PwmFailure:
-      return blink(nowMs, 1000, 500, kMagenta);
-    case core::FaultReason::SensorShort:
-    case core::FaultReason::SensorOpen:
-    case core::FaultReason::SensorRange:
-      return blink(nowMs, 500, 250, kRed);
-    case core::FaultReason::None:
-      break;
-  }
-  return kOff;
-}
-
-Rgb thermalFrame(const core::State &state, uint32_t nowMs,
-                 bool dashboardConnected) {
-  if (state.phase == core::Phase::Fault) {
-    return blink(nowMs, 500, 250, kRed);
-  }
-  if (state.mode == core::Mode::Off) return idleFrame(dashboardConnected, nowMs);
-  if (state.mode == core::Mode::Manual) return kYellow;
-
-  switch (state.phase) {
-    case core::Phase::Heating:
-      return state.outputPct > 0.01f
-                 ? pulseAmber(nowMs, state.outputPct)
-                 : idleFrame(dashboardConnected, nowMs);
-    case core::Phase::AtSetpoint:
-      return kGreen;
-    case core::Phase::Cooling:
-      return kCyan;
-    case core::Phase::Off:
-    default:
-      return idleFrame(dashboardConnected, nowMs);
-  }
-}
-
+// The status ladder. Every condition maps to one color and one pattern; the
+// dashboard and console carry the details (which fault, which mode, exact
+// temperature) — the LED only answers "is anything wrong, is it doing
+// something, is it ready, is the network up".
 Rgb frameFor(const StatusLed::Inputs &inputs) {
   const core::State &state = inputs.state;
   const uint32_t nowMs = inputs.nowMs;
 
-  if (inputs.stale) {
-    return blink(nowMs, 100, 50, kWhite);
-  }
-
-  if (state.fault != core::FaultReason::None ||
+  // Any fault, or a stalled control loop, is one red pulse. The next branch
+  // cannot leave the LED dark: every fault path lands here.
+  if (inputs.stale || state.fault != core::FaultReason::None ||
       state.phase == core::Phase::Fault) {
-    return faultFrame(state, nowMs);
+    return triangleWave(kRed, nowMs, kFaultPulseMs, 0.10f);
   }
 
   if (inputs.booting) return kWhite;
 
-  if (inputs.activityAgeMs < kActivityFlashMs) {
-    return activityFrame(inputs.activityAgeMs);
+  // Ready: holding at setpoint shows green, even while the PID trims.
+  if (state.phase == core::Phase::AtSetpoint) return kGreen;
+
+  // Doing something: heater output in any mode.
+  if (state.outputPct > 0.01f) {
+    return triangleWave(kAmber, nowMs, kDrivingPulseMs, 0.15f);
   }
 
-  if (inputs.wifi == core::WifiState::Ap) {
-    return breathe(kPurple, nowMs, kApBreathMs);
-  }
   if (inputs.wifi == core::WifiState::Connecting) {
-    return triangleWave(kAmber, nowMs, kConnectingPulseMs, 0.2f);
+    return triangleWave(kBlue, nowMs, kConnectingPulseMs, 0.20f);
   }
 
-  Rgb base = thermalFrame(state, nowMs, inputs.dashboardConnected);
-  if (inputs.wifi == core::WifiState::Disconnected &&
-      (nowMs % kWifiLostPeriodMs) < 100) {
-    return kBlue;
+  // Setup AP and station retries both mean "no network yet".
+  if (inputs.wifi == core::WifiState::Ap ||
+      inputs.wifi == core::WifiState::Disconnected) {
+    return breathe(kPurple, nowMs, kNoNetworkBreathMs);
   }
-  return base;
+
+  // Idle with the network up.
+  return breathe(kGreen, nowMs, kIdleBreathMs);
 }
 
 }  // namespace

@@ -116,10 +116,6 @@ void WebServer::loop(uint32_t nowMs) {
   pushEvents(nowMs);
 }
 
-size_t WebServer::clientCount() const {
-  return events_.count();
-}
-
 void WebServer::pushEvents(uint32_t nowMs) {
   if (nowMs - lastStateMs_ >= 200) {
     lastStateMs_ = nowMs;

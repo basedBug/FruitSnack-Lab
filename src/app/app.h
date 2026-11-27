@@ -6,8 +6,6 @@
 #include <freertos/queue.h>
 #include <freertos/task.h>
 
-#include <atomic>
-
 #include "app/command_router.h"
 #include "app/command_types.h"
 #include "control/heater_controller.h"
@@ -34,7 +32,6 @@ class App {
 
   void runControl();
   void runIo();
-  void markActivity();
   void applyCompileTimeDefaults(core::Settings &settings);
   bool scheduleRestart();
 
@@ -54,9 +51,6 @@ class App {
   uint32_t lastStateSeq_ = 0;
   uint32_t lastStateChangeMs_ = 0;
   uint32_t bootLedStartMs_ = 0;
-  uint32_t lastClientPollMs_ = 0;
-  size_t dashboardClients_ = 0;
-  std::atomic<uint32_t> lastActivityMs_{0};
   volatile bool rebootPending_ = false;
 };
 
