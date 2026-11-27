@@ -1368,12 +1368,7 @@ body.has-fault .safety-state {
   color: var(--red);
 }
 
-.level-debug {
-  color: var(--text-3);
-}
-
-.level-cmd,
-.level-reply {
+.level-cmd {
   color: var(--blue);
 }
 

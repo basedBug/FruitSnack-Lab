@@ -95,13 +95,3 @@ void SettingsStore::loop(uint32_t nowMs) {
     saveNow();
   }
 }
-
-void SettingsStore::clear() {
-  if (mutex_ != nullptr) xSemaphoreTake(mutex_, portMAX_DELAY);
-  if (mounted_) preferences_.remove(SETTINGS_KEY);
-  current_ = core::defaultSettings();
-  ++revision_;
-  dirty_ = false;
-  if (mutex_ != nullptr) xSemaphoreGive(mutex_);
-  gLogger.info("settings cleared");
-}

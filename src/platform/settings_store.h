@@ -29,8 +29,6 @@ class SettingsStore {
   /// Save after a quiet period, called from the I/O task.
   void loop(uint32_t nowMs);
 
-  void clear();
-
  private:
   Preferences preferences_;
   mutable SemaphoreHandle_t mutex_ = nullptr;

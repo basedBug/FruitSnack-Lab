@@ -25,11 +25,6 @@ export function num(value: number | null | undefined, digits = 1, fallback = '--
   return value.toFixed(digits);
 }
 
-export function whole(value: number | null | undefined, fallback = '--'): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-  return Math.round(value).toString();
-}
-
 export function duration(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return '--';
   const total = Math.floor(ms / 1000);

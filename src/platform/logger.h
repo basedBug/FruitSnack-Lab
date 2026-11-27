@@ -8,7 +8,7 @@
 
 #include "config/config.h"
 
-enum class LogLevel : uint8_t { Debug = 0, Info = 1, Warn = 2, Error = 3 };
+enum class LogLevel : uint8_t { Info = 0, Warn = 1, Error = 2 };
 
 struct LogLine {
   uint32_t seq = 0;
@@ -30,7 +30,6 @@ class Logger {
   void begin(Stream *usb, Stream *uart);
   void setUartEnabled(bool enabled);
 
-  void log(LogLevel level, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
   void info(const char *fmt, ...) __attribute__((format(printf, 2, 3)));
   void warn(const char *fmt, ...) __attribute__((format(printf, 2, 3)));
   void error(const char *fmt, ...) __attribute__((format(printf, 2, 3)));

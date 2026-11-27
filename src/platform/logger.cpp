@@ -9,7 +9,6 @@ namespace {
 
 char levelChar(LogLevel level) {
   switch (level) {
-    case LogLevel::Debug: return 'D';
     case LogLevel::Info: return 'I';
     case LogLevel::Warn: return 'W';
     case LogLevel::Error: return 'E';
@@ -27,7 +26,6 @@ void writeBestEffort(Stream *stream, const char *line, size_t length) {
 
 const char *logLevelName(LogLevel level) {
   switch (level) {
-    case LogLevel::Debug: return "debug";
     case LogLevel::Info: return "info";
     case LogLevel::Warn: return "warn";
     case LogLevel::Error: return "error";
@@ -53,13 +51,6 @@ void Logger::begin(Stream *usb, Stream *uart) {
 
 void Logger::setUartEnabled(bool enabled) {
   uartEnabled_ = enabled;
-}
-
-void Logger::log(LogLevel level, const char *fmt, ...) {
-  va_list args;
-  va_start(args, fmt);
-  vlog(level, fmt, args);
-  va_end(args);
 }
 
 void Logger::info(const char *fmt, ...) {
