@@ -28,6 +28,13 @@ def main() -> int:
     )
     used_ids = set(re.findall(r"need(?:<[^>]+>)?\('([^']+)'\)", ts_text))
     used_ids.update(re.findall(r"getElementById\('([^']+)'\)", ts_text))
+    used_ids.update(re.findall(r"\bsetText\('([^']+)'", ts_text))
+    used_ids.update(
+        quoted
+        for call in re.findall(r"setDisabled\(.*?\)", ts_text, re.DOTALL)
+        for quoted in re.findall(r"'([^']+)'", call)
+    )
+    used_ids.update(re.findall(r"querySelector(?:All)?\('#([A-Za-z0-9_-]+)", ts_text))
 
     missing = sorted(used_ids - html_ids)
     if missing:

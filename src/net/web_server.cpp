@@ -361,9 +361,12 @@ void WebServer::handlePid(AsyncWebServerRequest *request, JsonVariant &json) {
     return;
   }
   const bool persist = json["persist"] | false;
-  const String command = "pid " + String(json["kp"].as<float>(), 4) + " " +
-                         String(json["ki"].as<float>(), 4) + " " +
-                         String(json["kd"].as<float>(), 4);
+  // Six decimals keeps the applied gains equal to the persisted values within
+  // float resolution; fewer would round the live values below the precision
+  // saved from the raw JSON below.
+  const String command = "pid " + String(json["kp"].as<float>(), 6) + " " +
+                         String(json["ki"].as<float>(), 6) + " " +
+                         String(json["kd"].as<float>(), 6);
   const CommandReply reply = commandHandler_(command);
   if (!reply.ok) {
     sendError(request, 400, reply.text);

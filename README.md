@@ -156,7 +156,7 @@ The API is REST for writes and Server-Sent Events for live state, samples and lo
   - PID: output ≥ 20 %, setpoint at least 5 °C above the reading, 60 s window, minimum 2 °C rise.
   - Manual: output ≥ 50 %, temperature below 100 °C, 300 s window, minimum 5 °C rise.
   - A trip latches until reboot and forces the heater off.
-- There is currently no task watchdog. This is a documented, accepted limitation; the LED shows a white fast blink if the control snapshot stops advancing.
+- There is currently no task watchdog. This is a documented, accepted limitation; the LED joins the red fault breath if the control snapshot stops advancing.
 
 See [`docs/architecture.md`](docs/architecture.md) for the task and data-flow design.
 

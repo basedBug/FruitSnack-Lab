@@ -197,7 +197,9 @@ export class ChartView {
 
     const visible = this.samples.filter((sample) => sample.t / 1000 >= this.xMin);
     const x = visible.map((sample) => sample.t / 1000);
-    const temperature = visible.map((sample) => (sample.temp > 0 ? sample.temp : null));
+    const temperature = visible.map(
+      (sample) => (typeof sample.temp === 'number' && Number.isFinite(sample.temp) ? sample.temp : null),
+    );
     const setpoint = visible.map((sample) => sample.sp);
     const output = visible.map((sample) => sample.out);
     this.plot.setData([x, temperature, setpoint, output] as uPlot.AlignedData);

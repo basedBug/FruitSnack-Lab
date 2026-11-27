@@ -405,7 +405,7 @@ class Simulator {
   private sample(): Sample {
     return {
       t: this.uptime,
-      temp: round(this.temperature ?? 0, 2),
+      temp: this.temperature === null ? null : round(this.temperature, 2),
       sp: round(this.setpoint, 2),
       out: round(this.output, 1),
     };
@@ -687,7 +687,8 @@ async function handleApi(
   }
   if (req.method === 'GET' && url.pathname === '/api/telemetry') {
     const since = Number(url.searchParams.get('since') ?? 0);
-    const limit = clamp(Number(url.searchParams.get('limit') ?? 400), 1, 1_200);
+    const rawLimit = Number(url.searchParams.get('limit') ?? 400);
+    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 && rawLimit <= 400 ? rawLimit : 400;
     json(res, 200, { samples: sim.telemetry(Number.isFinite(since) ? since : 0, limit) });
     return;
   }
@@ -729,7 +730,7 @@ async function handleApi(
         return;
       }
       if (sim.fault !== 'none' && mode !== 'off') {
-        json(res, 409, { ok: false, error: `heating disabled: ${sim.fault}`, text: `heating disabled: ${sim.fault}` });
+        json(res, 400, { ok: false, error: `mode refused: ${sim.fault}` });
         return;
       }
       sim.setMode(mode);
@@ -779,7 +780,7 @@ async function handleApi(
     }
     if (url.pathname === '/api/reboot') {
       sim.reboot();
-      json(res, 200, { ok: true });
+      json(res, 200, { ok: true, text: 'rebooting' });
       return;
     }
   }
@@ -819,7 +820,7 @@ function consoleReply(command: string, sim: Simulator): { ok: boolean; text: str
     if (Number.isFinite(value)) return { ok: true, text: `setpoint = ${round(value, 1)} °C` };
   }
   if (command === 'reboot') {
-    return { ok: true, text: 'reboot requested' };
+    return { ok: true, text: 'rebooting' };
   }
   return { ok: false, text: `unknown command: ${command}` };
 }

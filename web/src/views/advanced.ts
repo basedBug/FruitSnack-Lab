@@ -179,9 +179,9 @@ export class AdvancedView {
       gainSource === 'active' && active && isGain(active.kp) && isGain(active.ki) && isGain(active.kd)
         ? active
         : config.pid;
-    setIfNotFocused(this.gainKp, num(gains.kp, 4, '0'));
-    setIfNotFocused(this.gainKi, num(gains.ki, 4, '0'));
-    setIfNotFocused(this.gainKd, num(gains.kd, 4, '0'));
+    setIfNotFocused(this.gainKp, num(gains.kp, 6, '0'));
+    setIfNotFocused(this.gainKi, num(gains.ki, 6, '0'));
+    setIfNotFocused(this.gainKd, num(gains.kd, 6, '0'));
     setIfNotFocused(this.sensorOffset, num(config.sensor.offset, 1, '0'));
     setIfNotFocused(this.ntcPullup, num(config.sensor.pullupOhms, 0, '4700'));
     setIfNotFocused(this.maxTemp, num(config.control.maxTemperature, 0, '250'));

@@ -56,13 +56,6 @@ export function parseNumber(input: HTMLInputElement): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-export function setDisabled(disabled: boolean, ...ids: string[]): void {
-  for (const id of ids) {
-    const element = document.getElementById(id) as HTMLButtonElement | HTMLInputElement | null;
-    if (element) element.disabled = disabled;
-  }
-}
-
 export function setIfNotFocused(input: HTMLInputElement, value: string): void {
   if (document.activeElement === input) return;
   input.value = value;

@@ -27,10 +27,6 @@ class HeaterController {
   size_t copyTelemetryRecent(core::Sample *out, size_t max) const;
   void clearTelemetry();
 
-  core::Mode mode() const { return mode_; }
-  core::FaultReason fault() const { return fault_; }
-  core::Settings settings() const { return settings_; }
-
  private:
   void applySettings(const core::Settings &settings);
   void stopHeater();
