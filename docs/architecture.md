@@ -5,8 +5,8 @@
 ```text
 web/                     browser dashboard
   api.ts / sse.ts        REST + Server-Sent Events client
-  views/                 Dashboard and Console
-  components/            chart, thermal rail, advanced drawer, toasts
+  views/                 Dashboard, Console and Advanced
+  components/            chart, thermal rail, toasts
   mock/                  development-only API simulator (not built into LittleFS)
         |
         | HTTP + SSE

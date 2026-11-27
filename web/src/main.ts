@@ -6,7 +6,7 @@ import './styles/base.css';
 import './styles/app.css';
 
 import { api } from './api';
-import { AdvancedView } from './components/advanced';
+import { AdvancedView } from './views/advanced';
 import { toast } from './components/toast';
 import { connectEvents } from './sse';
 import { store } from './store';
