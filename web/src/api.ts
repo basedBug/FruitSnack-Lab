@@ -1,4 +1,4 @@
-import type { Config, Info, LogEntry, Sample, State } from './types';
+import type { Config, ConfigPatch, Info, LogEntry, Sample, State } from './types';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -65,7 +65,7 @@ export const api = {
   postManual: (duty: number) => post<{ ok: boolean; text: string }>('/api/manual', { duty }),
   postPid: (kp: number, ki: number, kd: number, persist = false) =>
     post<{ ok: boolean; text: string }>('/api/pid', { kp, ki, kd, persist }),
-  postConfig: (patch: Partial<Config>) => post<{ ok: boolean }>('/api/config', patch),
+  postConfig: (patch: ConfigPatch) => post<{ ok: boolean }>('/api/config', patch),
   postConsole: (command: string) =>
     post<{ ok: boolean; text: string }>('/api/console', { command }),
   postReboot: () => post<{ ok: boolean }>('/api/reboot', {}),

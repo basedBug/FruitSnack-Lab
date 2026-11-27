@@ -49,16 +49,17 @@ void stateToJson(JsonDocument &doc, const core::State &state) {
   JsonObject root = doc.to<JsonObject>();
   root["seq"] = state.seq;
   root["uptime"] = state.uptimeMs;
-  root["mode"] = core::modeName(state.mode);
-  root["phase"] = core::phaseName(state.phase);
-  root["fault"] = core::faultName(state.fault);
-  setFinite(root, "setpoint", state.setpointC);
-  setFinite(root, "temperature", state.temperatureC);
-  setFinite(root, "output", state.outputPct);
-  root["heaterOn"] = state.heaterOn;
-  root["pwmReady"] = state.pwmReady;
-  setFinite(root, "maxTemperature", state.maxTemperatureC);
-  root["loopHz"] = state.loopHz;
+
+  JsonObject control = root["control"].to<JsonObject>();
+  control["mode"] = core::modeName(state.mode);
+  control["phase"] = core::phaseName(state.phase);
+  control["fault"] = core::faultName(state.fault);
+  setFinite(control, "setpoint", state.setpointC);
+  setFinite(control, "output", state.outputPct);
+  control["heaterOn"] = state.heaterOn;
+  control["pwmReady"] = state.pwmReady;
+  setFinite(control, "maxTemperature", state.maxTemperatureC);
+  control["loopHz"] = state.loopHz;
 
   JsonObject pid = root["pid"].to<JsonObject>();
   JsonObject gains = pid["gains"].to<JsonObject>();
@@ -74,6 +75,7 @@ void stateToJson(JsonDocument &doc, const core::State &state) {
   JsonObject sensor = root["sensor"].to<JsonObject>();
   sensor["status"] = core::sensorStatusName(state.sensor.status);
   sensor["valid"] = state.sensor.valid;
+  setFinite(sensor, "temperature", state.temperatureC);
   setFinite(sensor, "temperatureRaw", state.temperatureRawC);
   setFinite(sensor, "adcMv", state.sensor.adcMillivolts);
   sensor["adcCounts"] = state.sensor.adcRaw;
@@ -92,16 +94,24 @@ void stateToJson(JsonDocument &doc, const core::State &state) {
 void configToJson(JsonDocument &doc, const core::Settings &settings) {
   JsonObject root = doc.to<JsonObject>();
   root["hostname"] = settings.hostname;
-  root["wifiSsid"] = settings.wifiSsid;
-  root["wifiConfigured"] = settings.wifiSsid[0] != '\0';
-  setFinite(root, "setpoint", settings.setpointC);
-  setFinite(root, "maxTemperature", settings.maxTemperatureC);
-  setFinite(root, "outputLimit", settings.outputLimitPct);
-  setFinite(root, "sensorOffset", settings.sensorOffsetC);
-  setFinite(root, "ntcPullupOhms", settings.ntcPullupOhms);
-  setFinite(root, "kp", settings.gains.kp);
-  setFinite(root, "ki", settings.gains.ki);
-  setFinite(root, "kd", settings.gains.kd);
+
+  JsonObject wifi = root["wifi"].to<JsonObject>();
+  wifi["ssid"] = settings.wifiSsid;
+  wifi["configured"] = settings.wifiSsid[0] != '\0';
+
+  JsonObject control = root["control"].to<JsonObject>();
+  setFinite(control, "setpoint", settings.setpointC);
+  setFinite(control, "maxTemperature", settings.maxTemperatureC);
+  setFinite(control, "outputLimit", settings.outputLimitPct);
+
+  JsonObject pid = root["pid"].to<JsonObject>();
+  setFinite(pid, "kp", settings.gains.kp);
+  setFinite(pid, "ki", settings.gains.ki);
+  setFinite(pid, "kd", settings.gains.kd);
+
+  JsonObject sensor = root["sensor"].to<JsonObject>();
+  setFinite(sensor, "offset", settings.sensorOffsetC);
+  setFinite(sensor, "pullupOhms", settings.ntcPullupOhms);
 }
 
 void sampleToJson(JsonArray &array, const core::Sample &sample) {
@@ -131,30 +141,41 @@ bool applyJsonToSettings(JsonVariantConst json, core::Settings &settings,
     core::copyText(settings.hostname, sizeof(settings.hostname),
                    object["hostname"]);
   }
-  if (object["wifiSsid"].is<const char *>()) {
-    core::copyText(settings.wifiSsid, sizeof(settings.wifiSsid),
-                   object["wifiSsid"]);
-  }
-  if (object["wifiPassword"].is<const char *>()) {
-    core::copyText(settings.wifiPassword, sizeof(settings.wifiPassword),
-                   object["wifiPassword"]);
+  struct TextField {
+    const char *group;
+    const char *key;
+    char *value;
+    size_t size;
+  };
+  const TextField textFields[] = {
+      {"wifi", "ssid", settings.wifiSsid, sizeof(settings.wifiSsid)},
+      {"wifi", "password", settings.wifiPassword,
+       sizeof(settings.wifiPassword)},
+  };
+  for (const TextField &field : textFields) {
+    JsonVariantConst value = object[field.group][field.key];
+    if (value.is<const char *>()) {
+      core::copyText(field.value, field.size, value);
+    }
   }
 
   struct FloatField {
+    const char *group;
     const char *key;
     float *value;
   };
   const FloatField fields[] = {
-      {"setpoint", &settings.setpointC},
-      {"maxTemperature", &settings.maxTemperatureC},
-      {"outputLimit", &settings.outputLimitPct},
-      {"sensorOffset", &settings.sensorOffsetC},
-      {"ntcPullupOhms", &settings.ntcPullupOhms},
+      {"control", "setpoint", &settings.setpointC},
+      {"control", "maxTemperature", &settings.maxTemperatureC},
+      {"control", "outputLimit", &settings.outputLimitPct},
+      {"sensor", "offset", &settings.sensorOffsetC},
+      {"sensor", "pullupOhms", &settings.ntcPullupOhms},
   };
   for (const FloatField &field : fields) {
-    if (!object[field.key].isNull()) {
-      if (!readFloat(object[field.key], *field.value)) {
-        error = String("invalid number: ") + field.key;
+    JsonVariantConst value = object[field.group][field.key];
+    if (!value.isNull()) {
+      if (!readFloat(value, *field.value)) {
+        error = String("invalid number: ") + field.group + "." + field.key;
         return false;
       }
     }

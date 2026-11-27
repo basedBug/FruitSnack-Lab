@@ -37,20 +37,20 @@ function faultText(fault: string): { title: string; body: string } {
 }
 
 function phaseLabel(state: State): string {
-  if (state.fault !== 'none') return state.fault.replaceAll('-', ' ');
-  if (state.mode === 'manual') return 'manual';
-  switch (state.phase) {
+  if (state.control.fault !== 'none') return state.control.fault.replaceAll('-', ' ');
+  if (state.control.mode === 'manual') return 'manual';
+  switch (state.control.phase) {
     case 'at-setpoint':
       return 'at setpoint';
     default:
-      return state.phase;
+      return state.control.phase;
   }
 }
 
 function visualPhase(state: State): string {
-  if (state.fault !== 'none' || !state.pwmReady || state.phase === 'fault') return 'fault';
-  if (state.mode === 'manual') return 'manual';
-  return state.phase;
+  if (state.control.fault !== 'none' || !state.control.pwmReady || state.control.phase === 'fault') return 'fault';
+  if (state.control.mode === 'manual') return 'manual';
+  return state.control.phase;
 }
 
 function sensorLabel(state: State): string {
@@ -116,7 +116,7 @@ export class DashboardView {
     store.subscribe<State>('state', (state) => this.renderState(state));
     store.subscribe<'samples'>('samples', () => {
       this.chart.setSamples(store.samples);
-      this.chart.setMaxTemperature(this.state?.maxTemperature ?? null);
+      this.chart.setMaxTemperature(this.state?.control.maxTemperature ?? null);
     });
     store.subscribe<Connection>('connection', (connection) => this.renderConnection(connection));
 
@@ -139,7 +139,7 @@ export class DashboardView {
         toast('Setpoint cannot be empty', 'warn');
         return;
       }
-      const target = clamp(value, 0, finite(this.state?.maxTemperature, 350));
+      const target = clamp(value, 0, finite(this.state?.control.maxTemperature, 350));
       this.spInput.value = target.toFixed(0);
       this.spSlider.value = target.toFixed(0);
       updateRangeFill(this.spSlider, target);
@@ -204,8 +204,8 @@ export class DashboardView {
   }
 
   private stepSetpoint(delta: number): void {
-    const current = finite(this.state?.setpoint, finite(this.state?.temperature, 0));
-    const maximum = finite(this.state?.maxTemperature, 350);
+    const current = finite(this.state?.control.setpoint, finite(this.state?.sensor.temperature, 0));
+    const maximum = finite(this.state?.control.maxTemperature, 350);
     const value = clamp(current + delta, 0, maximum);
     this.spInput.value = value.toFixed(0);
     this.spSlider.value = value.toFixed(0);
@@ -245,7 +245,7 @@ export class DashboardView {
 
   private restoreSetpoint(): void {
     if (!this.state) return;
-    const value = finite(this.state.setpoint, 0);
+    const value = finite(this.state.control.setpoint, 0);
     this.spInput.value = value.toFixed(0);
     this.spSlider.value = value.toFixed(0);
     updateRangeFill(this.spSlider, value);
@@ -253,7 +253,7 @@ export class DashboardView {
 
   private restoreManual(): void {
     if (!this.state) return;
-    const value = finite(this.state.output, 0);
+    const value = finite(this.state.control.output, 0);
     this.manualInput.value = value.toFixed(0);
     this.manualSlider.value = value.toFixed(0);
     updateRangeFill(this.manualSlider, value);
@@ -267,8 +267,8 @@ export class DashboardView {
     const state = this.state;
     const online = connection === 'online';
     const enabled = online && state !== null && state.seq > 0;
-    const heatingAllowed = enabled && !!state && state.fault === 'none' && state.pwmReady;
-    const manualEnabled = enabled && !!state && state.mode === 'manual' && state.fault === 'none' && state.pwmReady;
+    const heatingAllowed = enabled && !!state && state.control.fault === 'none' && state.control.pwmReady;
+    const manualEnabled = enabled && !!state && state.control.mode === 'manual' && state.control.fault === 'none' && state.control.pwmReady;
 
     this.spInput.disabled = !enabled;
     this.spSlider.disabled = !enabled;
@@ -285,7 +285,7 @@ export class DashboardView {
     this.manualSlider.disabled = !manualEnabled;
     this.manualBlock.classList.toggle('is-locked', !manualEnabled);
 
-    if (online && state) this.setHeaterPill(state.heaterOn);
+    if (online && state) this.setHeaterPill(state.control.heaterOn);
     else this.setHeaterPill(false, false);
 
     this.liveLabel.textContent = online ? 'live' : 'stale';
@@ -338,12 +338,12 @@ export class DashboardView {
       return;
     }
 
-    const maximum = finite(state.maxTemperature, 350);
-    const temperature = state.sensor.valid ? maybe(state.temperature) : null;
-    const setpoint = maybe(state.setpoint);
+    const maximum = finite(state.control.maxTemperature, 350);
+    const temperature = state.sensor.valid ? maybe(state.sensor.temperature) : null;
+    const setpoint = maybe(state.control.setpoint);
     const rawTemperature = state.sensor.valid ? maybe(state.sensor.temperatureRaw) : null;
     const phase = visualPhase(state);
-    const faulted = state.fault !== 'none' || !state.pwmReady;
+    const faulted = state.control.fault !== 'none' || !state.control.pwmReady;
 
     this.rail.update(temperature, maximum, setpoint, phase);
     this.heroPanel.dataset.valid = temperature === null ? 'false' : 'true';
@@ -359,13 +359,13 @@ export class DashboardView {
     );
     setText('state-chip', phaseLabel(state));
     this.stateChip.dataset.phase = phase;
-    this.setHeaterPill(state.heaterOn);
+    this.setHeaterPill(state.control.heaterOn);
     this.sensorChip.textContent = sensorLabel(state);
     this.sensorChip.dataset.tone = !state.sensor.valid ? 'error' : state.sensor.status !== 'ok' ? 'warn' : '';
 
-    setText('dash-output', state.pwmReady ? `${num(state.output, 1)} %` : '--');
+    setText('dash-output', state.control.pwmReady ? `${num(state.control.output, 1)} %` : '--');
     setText('dash-raw', rawTemperature === null ? '--' : `${num(rawTemperature, 2)} °C`);
-    setText('dash-loop', `${num(state.loopHz, 0)} Hz`);
+    setText('dash-loop', `${num(state.control.loopHz, 0)} Hz`);
     setText('rail-max', `max ${maximum.toFixed(0)} °C`);
 
     this.spMaxLabel.textContent = `max ${maximum.toFixed(0)} °C`;
@@ -379,40 +379,40 @@ export class DashboardView {
     updateRangeFill(this.spSlider, setpoint ?? 0);
 
     this.modeGroup.querySelectorAll<HTMLButtonElement>('button[data-mode]').forEach((button) => {
-      const active = button.dataset.mode === state.mode;
+      const active = button.dataset.mode === state.control.mode;
       button.classList.toggle('active', active);
       button.setAttribute('aria-checked', active ? 'true' : 'false');
     });
 
-    const manualEnabled = state.mode === 'manual' && state.fault === 'none' && state.pwmReady && this.connection === 'online';
-    const duty = finite(state.output, 0);
+    const manualEnabled = state.control.mode === 'manual' && state.control.fault === 'none' && state.control.pwmReady && this.connection === 'online';
+    const duty = finite(state.control.output, 0);
     this.manualBlock.classList.toggle('is-locked', !manualEnabled);
     this.manualInput.disabled = !manualEnabled;
     this.manualSlider.disabled = !manualEnabled;
-    this.manualValue.textContent = state.mode === 'manual' ? `${num(state.output, 1)} %` : 'manual only';
+    this.manualValue.textContent = state.control.mode === 'manual' ? `${num(state.control.output, 1)} %` : 'manual only';
     setIfNotFocused(this.manualInput, duty.toFixed(0));
     if (document.activeElement !== this.manualSlider) this.manualSlider.value = duty.toFixed(0);
     updateRangeFill(this.manualSlider, duty);
 
-    if (state.fault !== 'none') {
-      this.modeNote.textContent = `Heating disabled: ${state.fault.replaceAll('-', ' ')}.`;
-    } else if (!state.pwmReady) {
+    if (state.control.fault !== 'none') {
+      this.modeNote.textContent = `Heating disabled: ${state.control.fault.replaceAll('-', ' ')}.`;
+    } else if (!state.control.pwmReady) {
       this.modeNote.textContent = 'Heating disabled: PWM output is detached.';
-    } else if (state.mode === 'manual') {
+    } else if (state.control.mode === 'manual') {
       this.modeNote.textContent = 'Open-loop control. The runaway supervisor remains active.';
-    } else if (state.mode === 'pid') {
-      this.modeNote.textContent = `Closed-loop control at ${num(state.loopHz, 0)} Hz.`;
+    } else if (state.control.mode === 'pid') {
+      this.modeNote.textContent = `Closed-loop control at ${num(state.control.loopHz, 0)} Hz.`;
     } else {
       this.modeNote.textContent = 'Output is off. Select PID or Manual to heat.';
     }
 
-    this.safetyText.textContent = state.fault !== 'none'
-      ? `${state.fault.replaceAll('-', ' ')} latched`
-      : !state.pwmReady
+    this.safetyText.textContent = state.control.fault !== 'none'
+      ? `${state.control.fault.replaceAll('-', ' ')} latched`
+      : !state.control.pwmReady
         ? 'Output stage detached'
         : 'Runaway guard armed';
     this.safetyState.textContent = faulted ? 'latched' : 'armed';
-    const outputLimit = store.config?.outputLimit;
+    const outputLimit = store.config?.control.outputLimit;
     this.limitSummary.textContent = `max ${maximum.toFixed(0)} °C${typeof outputLimit === 'number' ? ` · limit ${outputLimit.toFixed(0)} %` : ''}`;
 
     this.renderFault(state);
@@ -424,12 +424,12 @@ export class DashboardView {
   }
 
   private renderFault(state: State): void {
-    if (state.fault === 'none' && state.pwmReady) {
+    if (state.control.fault === 'none' && state.control.pwmReady) {
       this.faultBanner.hidden = true;
       return;
     }
-    const info = state.fault !== 'none'
-      ? faultText(state.fault)
+    const info = state.control.fault !== 'none'
+      ? faultText(state.control.fault)
       : { title: 'Output stage detached', body: 'The LEDC channel did not attach. The heater output is disabled.' };
     setText('fault-title', info.title);
     setText('fault-text', info.body);
@@ -442,7 +442,7 @@ export class DashboardView {
     if (state.sensor.status === 'below-range') {
       message = 'NTC below the calibrated ADC range. The reading is only an upper bound.';
       tone = 'warn';
-    } else if (!state.sensor.valid || state.fault.startsWith('sensor-')) {
+    } else if (!state.sensor.valid || state.control.fault.startsWith('sensor-')) {
       message = `Sensor ${state.sensor.status}. The heater is disabled.`;
       tone = 'error';
     } else if (state.sensor.status !== 'ok') {
@@ -456,7 +456,7 @@ export class DashboardView {
 
   private renderSystem(state: State): void {
     setText('sys-uptime', duration(state.uptime));
-    setText('sys-loop', `${num(state.loopHz, 0)} Hz`);
+    setText('sys-loop', `${num(state.control.loopHz, 0)} Hz`);
     setText('sys-heap', `${Math.round(state.system.freeHeap / 1024)} KiB`);
     setText('sys-wifi', state.system.wifi);
     setText('sys-ip', state.system.ip || '--');

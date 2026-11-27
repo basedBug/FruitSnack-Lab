@@ -204,7 +204,8 @@ void WebServer::handleConfigGet(AsyncWebServerRequest *request) {
 
 void WebServer::handleConfigPost(AsyncWebServerRequest *request,
                                  JsonVariant &json) {
-  if (!json["kp"].isNull() || !json["ki"].isNull() || !json["kd"].isNull()) {
+  if (!json["kp"].isNull() || !json["ki"].isNull() || !json["kd"].isNull() ||
+      !json["pid"].isNull()) {
     sendError(request, 400, "use POST /api/pid to change gains");
     return;
   }

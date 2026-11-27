@@ -28,9 +28,22 @@ export interface PidState {
   terms: PidTerms;
 }
 
+export interface ControlState {
+  mode: Mode;
+  phase: Phase;
+  fault: Fault;
+  setpoint: number | null;
+  output: number | null;
+  heaterOn: boolean;
+  pwmReady: boolean;
+  maxTemperature: number | null;
+  loopHz: number;
+}
+
 export interface SensorState {
   status: string;
   valid: boolean;
+  temperature: number | null;
   temperatureRaw: number | null;
   adcMv: number | null;
   adcCounts: number;
@@ -50,33 +63,43 @@ export interface SystemState {
 export interface State {
   seq: number;
   uptime: number;
-  mode: Mode;
-  phase: Phase;
-  fault: Fault;
-  setpoint: number | null;
-  temperature: number | null;
-  output: number | null;
-  heaterOn: boolean;
-  pwmReady: boolean;
-  maxTemperature: number | null;
-  loopHz: number;
+  control: ControlState;
   pid: PidState;
   sensor: SensorState;
   system: SystemState;
 }
 
-export interface Config {
-  hostname: string;
-  wifiSsid: string;
-  wifiConfigured: boolean;
+export interface WifiConfig {
+  ssid: string;
+  configured: boolean;
+}
+
+export interface ControlConfig {
   setpoint: number | null;
   maxTemperature: number | null;
   outputLimit: number | null;
-  sensorOffset: number | null;
-  ntcPullupOhms: number | null;
-  kp: number | null;
-  ki: number | null;
-  kd: number | null;
+}
+
+export interface SensorConfig {
+  offset: number | null;
+  pullupOhms: number | null;
+}
+
+export interface Config {
+  hostname: string;
+  wifi: WifiConfig;
+  control: ControlConfig;
+  pid: PidGains;
+  sensor: SensorConfig;
+}
+
+/// Subset of `Config` accepted by `POST /api/config`. The wifi password is
+/// write-only and never appears in the document itself.
+export interface ConfigPatch {
+  hostname?: string;
+  wifi?: { ssid?: string; password?: string };
+  control?: Partial<ControlConfig>;
+  sensor?: Partial<SensorConfig>;
 }
 
 export interface Info {

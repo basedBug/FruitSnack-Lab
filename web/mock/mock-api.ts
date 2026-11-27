@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin, ViteDevServer } from 'vite';
 
-import type { Config, Info, LogEntry, Mode, Sample, State } from '../src/types';
+import type { Config, ConfigPatch, Info, LogEntry, Mode, Sample, State } from '../src/types';
 
 type Scenario =
   | 'heating'
@@ -420,16 +420,17 @@ class Simulator {
     return {
       seq: this.seq,
       uptime: this.uptime,
-      mode: this.mode,
-      phase: this.phase,
-      fault: this.fault,
-      setpoint: round(this.setpoint, 1),
-      temperature: this.temperature === null ? null : round(this.temperature, 2),
-      output: round(this.output, 1),
-      heaterOn: this.mode !== 'off' && this.output > 0 && this.fault === 'none' && this.pwmReady,
-      pwmReady: this.pwmReady,
-      maxTemperature: this.maxTemperature,
-      loopHz: 20,
+      control: {
+        mode: this.mode,
+        phase: this.phase,
+        fault: this.fault,
+        setpoint: round(this.setpoint, 1),
+        output: round(this.output, 1),
+        heaterOn: this.mode !== 'off' && this.output > 0 && this.fault === 'none' && this.pwmReady,
+        pwmReady: this.pwmReady,
+        maxTemperature: this.maxTemperature,
+        loopHz: 20,
+      },
       pid: {
         gains: { kp: this.kp, ki: this.ki, kd: this.kd },
         terms: { p, i, d, saturated },
@@ -437,6 +438,7 @@ class Simulator {
       sensor: {
         status: this.sensorStatus,
         valid: this.sensorValid,
+        temperature: this.temperature === null ? null : round(this.temperature, 2),
         temperatureRaw: this.temperature === null ? null : round(this.temperature - 0.3, 2),
         adcMv: this.sensorValid ? 985 : 3300,
         adcCounts: this.sensorValid ? 1222 : 4095,
@@ -457,16 +459,17 @@ class Simulator {
   config(): Config {
     return {
       hostname: 'fruitsnack',
-      wifiSsid: 'workshop',
-      wifiConfigured: true,
-      setpoint: round(this.setpoint, 1),
-      maxTemperature: this.maxTemperature,
-      outputLimit: this.outputLimit,
-      sensorOffset: this.sensorOffset,
-      ntcPullupOhms: this.ntcPullupOhms,
-      kp: this.savedKp,
-      ki: this.savedKi,
-      kd: this.savedKd,
+      wifi: { ssid: 'workshop', configured: true },
+      control: {
+        setpoint: round(this.setpoint, 1),
+        maxTemperature: this.maxTemperature,
+        outputLimit: this.outputLimit,
+      },
+      pid: { kp: this.savedKp, ki: this.savedKi, kd: this.savedKd },
+      sensor: {
+        offset: this.sensorOffset,
+        pullupOhms: this.ntcPullupOhms,
+      },
     };
   }
 
@@ -550,24 +553,12 @@ class Simulator {
     }
   }
 
-  patchConfig(patch: Partial<Config>): void {
-    if (typeof patch.maxTemperature === 'number') this.maxTemperature = patch.maxTemperature;
-    if (typeof patch.outputLimit === 'number') this.outputLimit = patch.outputLimit;
-    if (typeof patch.sensorOffset === 'number') this.sensorOffset = patch.sensorOffset;
-    if (typeof patch.ntcPullupOhms === 'number') this.ntcPullupOhms = patch.ntcPullupOhms;
-    if (typeof patch.setpoint === 'number') this.setpoint = patch.setpoint;
-    if (typeof patch.kp === 'number') {
-      this.kp = patch.kp;
-      this.savedKp = patch.kp;
-    }
-    if (typeof patch.ki === 'number') {
-      this.ki = patch.ki;
-      this.savedKi = patch.ki;
-    }
-    if (typeof patch.kd === 'number') {
-      this.kd = patch.kd;
-      this.savedKd = patch.kd;
-    }
+  patchConfig(patch: ConfigPatch): void {
+    if (typeof patch.control?.setpoint === 'number') this.setpoint = patch.control.setpoint;
+    if (typeof patch.control?.maxTemperature === 'number') this.maxTemperature = patch.control.maxTemperature;
+    if (typeof patch.control?.outputLimit === 'number') this.outputLimit = patch.control.outputLimit;
+    if (typeof patch.sensor?.offset === 'number') this.sensorOffset = patch.sensor.offset;
+    if (typeof patch.sensor?.pullupOhms === 'number') this.ntcPullupOhms = patch.sensor.pullupOhms;
     this.addLog('ok', 'configuration saved');
   }
 
@@ -764,7 +755,11 @@ async function handleApi(
       return;
     }
     if (url.pathname === '/api/config') {
-      sim.patchConfig(body as Partial<Config>);
+      if (body.kp !== undefined || body.ki !== undefined || body.kd !== undefined || body.pid !== undefined) {
+        json(res, 400, { error: 'use POST /api/pid to change gains' });
+        return;
+      }
+      sim.patchConfig(body as ConfigPatch);
       json(res, 200, { ok: true });
       return;
     }
@@ -787,13 +782,13 @@ async function handleApi(
 function consoleReply(command: string, sim: Simulator): { ok: boolean; text: string } {
   if (command === 'status') {
     const state = sim.state();
-    const temp = state.temperature === null ? '--' : round(state.temperature, 1).toFixed(1);
+    const temp = state.sensor.temperature === null ? '--' : round(state.sensor.temperature, 1).toFixed(1);
     return {
       ok: true,
       text:
-        `mode=${state.mode} temp=${temp} ` +
-        `setpoint=${round(state.setpoint ?? 0, 1)} output=${round(state.output ?? 0, 1)}% ` +
-        `fault=${state.fault} wifi=${state.system.wifi}`,
+        `mode=${state.control.mode} temp=${temp} ` +
+        `setpoint=${round(state.control.setpoint ?? 0, 1)} output=${round(state.control.output ?? 0, 1)}% ` +
+        `fault=${state.control.fault} wifi=${state.system.wifi}`,
     };
   }
   if (command === 'help') {

@@ -21,7 +21,7 @@ function gainChanged(
   return Math.abs(active - saved) >= 0.00005;
 }
 
-function gainsDiffer(active: PidGains, saved: Config): boolean {
+function gainsDiffer(active: PidGains, saved: PidGains): boolean {
   return (
     gainChanged(active.kp, saved.kp) ||
     gainChanged(active.ki, saved.ki) ||
@@ -175,17 +175,17 @@ export class AdvancedView {
   private fillConfig(config: Config | null, gainSource: 'active' | 'saved' = 'active'): void {
     if (!config) return;
     const active = store.state?.pid.gains;
-    const gains =
+    const gains: PidGains =
       gainSource === 'active' && active && isGain(active.kp) && isGain(active.ki) && isGain(active.kd)
         ? active
-        : config;
+        : config.pid;
     setIfNotFocused(this.gainKp, num(gains.kp, 4, '0'));
     setIfNotFocused(this.gainKi, num(gains.ki, 4, '0'));
     setIfNotFocused(this.gainKd, num(gains.kd, 4, '0'));
-    setIfNotFocused(this.sensorOffset, num(config.sensorOffset, 1, '0'));
-    setIfNotFocused(this.ntcPullup, num(config.ntcPullupOhms, 0, '4700'));
-    setIfNotFocused(this.maxTemp, num(config.maxTemperature, 0, '250'));
-    setIfNotFocused(this.outputLimit, num(config.outputLimit, 0, '100'));
+    setIfNotFocused(this.sensorOffset, num(config.sensor.offset, 1, '0'));
+    setIfNotFocused(this.ntcPullup, num(config.sensor.pullupOhms, 0, '4700'));
+    setIfNotFocused(this.maxTemp, num(config.control.maxTemperature, 0, '250'));
+    setIfNotFocused(this.outputLimit, num(config.control.outputLimit, 0, '100'));
     this.renderGainNote();
   }
 
@@ -206,8 +206,8 @@ export class AdvancedView {
       this.gainNote.textContent = 'Apply changes the running controller. Save keeps gains after reboot.';
       return;
     }
-    const savedText = `${gainText(saved.kp)} / ${gainText(saved.ki)} / ${gainText(saved.kd)}`;
-    const pending = active !== undefined && gainsDiffer(active, saved);
+    const savedText = `${gainText(saved.pid.kp)} / ${gainText(saved.pid.ki)} / ${gainText(saved.pid.kd)}`;
+    const pending = active !== undefined && gainsDiffer(active, saved.pid);
     this.gainNote.classList.toggle('is-pending', pending);
     this.gainNote.textContent = pending
       ? `Applied gains are not saved (saved ${savedText}). Press Save gains to keep them.`
@@ -307,9 +307,9 @@ export class AdvancedView {
       toast('Saved gains are unavailable', 'warn');
       return;
     }
-    const kp = saved.kp;
-    const ki = saved.ki;
-    const kd = saved.kd;
+    const kp = saved.pid.kp;
+    const ki = saved.pid.ki;
+    const kd = saved.pid.kd;
     if (!isGain(kp) || !isGain(ki) || !isGain(kd)) {
       toast('Saved gains are unavailable', 'warn');
       return;
@@ -318,7 +318,7 @@ export class AdvancedView {
     this.fillConfig(saved, 'saved');
 
     const active = store.state?.pid.gains;
-    const activeDiffers = active !== undefined && gainsDiffer(active, saved);
+    const activeDiffers = active !== undefined && gainsDiffer(active, saved.pid);
     if (this.appliedGains === null && !activeDiffers) return;
 
     try {
@@ -348,7 +348,7 @@ export class AdvancedView {
     }
 
     try {
-      await api.postConfig({ maxTemperature, outputLimit });
+      await api.postConfig({ control: { maxTemperature, outputLimit } });
       toast('Safety limits saved', 'success');
       const config = await api.getConfig();
       store.setConfig(config);
@@ -371,7 +371,7 @@ export class AdvancedView {
     }
 
     try {
-      await api.postConfig({ sensorOffset: offset, ntcPullupOhms: pullup });
+      await api.postConfig({ sensor: { offset, pullupOhms: pullup } });
       toast('Sensor calibration saved', 'success');
       const config = await api.getConfig();
       store.setConfig(config);
