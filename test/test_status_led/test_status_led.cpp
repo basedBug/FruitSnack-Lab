@@ -23,26 +23,25 @@ FakeNeoPixel render(const StatusLed::Inputs &in) {
 
 }  // namespace
 
-static void test_status_led_fault_is_red_pulse() {
+static void test_status_led_fault_is_red_breath() {
   core::State state;
   state.mode = core::Mode::Pid;
   state.phase = core::Phase::Heating;
   state.fault = core::FaultReason::Runaway;
   state.outputPct = 100.0f;
 
-  // A fault outranks the boot flash.
-  StatusLed::Inputs in = ledInputs(state, core::WifiState::Connected, 500);
+  // A fault outranks the boot flash. Peak of the breath at half period.
+  StatusLed::Inputs in = ledInputs(state, core::WifiState::Connected, 600);
   in.booting = true;
   FakeNeoPixel peak = render(in);
   TEST_ASSERT_EQUAL_UINT8(255, peak.r);
   TEST_ASSERT_EQUAL_UINT8(0, peak.g);
   TEST_ASSERT_EQUAL_UINT8(0, peak.b);
 
-  // Trough of the pulse: dim red, never black, never another hue.
+  // Trough of the breath: dim red, never black, never another hue.
   in.nowMs = 0;
   FakeNeoPixel trough = render(in);
-  TEST_ASSERT_GREATER_THAN_UINT8(0, trough.r);
-  TEST_ASSERT_LESS_THAN_UINT8(255, trough.r);
+  TEST_ASSERT_EQUAL_UINT8(64, trough.r);
   TEST_ASSERT_EQUAL_UINT8(0, trough.g);
   TEST_ASSERT_EQUAL_UINT8(0, trough.b);
 }
@@ -55,13 +54,13 @@ static void test_status_led_faults_share_one_pattern() {
   core::State reference;
   reference.fault = faults[0];
   const FakeNeoPixel refTrough = render(ledInputs(reference, core::WifiState::Connected, 0));
-  const FakeNeoPixel refPeak = render(ledInputs(reference, core::WifiState::Connected, 500));
+  const FakeNeoPixel refPeak = render(ledInputs(reference, core::WifiState::Connected, 600));
 
   for (const core::FaultReason fault : faults) {
     core::State state;
     state.fault = fault;
     const FakeNeoPixel trough = render(ledInputs(state, core::WifiState::Connected, 0));
-    const FakeNeoPixel peak = render(ledInputs(state, core::WifiState::Connected, 500));
+    const FakeNeoPixel peak = render(ledInputs(state, core::WifiState::Connected, 600));
     TEST_ASSERT_EQUAL_UINT8(refTrough.r, trough.r);
     TEST_ASSERT_EQUAL_UINT8(refTrough.g, trough.g);
     TEST_ASSERT_EQUAL_UINT8(refTrough.b, trough.b);
@@ -88,7 +87,7 @@ static void test_status_led_stale_shows_fault_pattern() {
   TEST_ASSERT_EQUAL_UINT8(faultTrough.g, staleTrough.g);
   TEST_ASSERT_EQUAL_UINT8(faultTrough.b, staleTrough.b);
 
-  stale.nowMs = 500;
+  stale.nowMs = 600;
   const FakeNeoPixel stalePeak = render(stale);
   TEST_ASSERT_EQUAL_UINT8(255, stalePeak.r);
   TEST_ASSERT_EQUAL_UINT8(0, stalePeak.g);
@@ -109,57 +108,55 @@ static void test_status_led_boot_white() {
   TEST_ASSERT_FALSE(frame.r == 255 && frame.g == 255 && frame.b == 255);
 }
 
-static void test_status_led_at_target_solid_green() {
+static void test_status_led_at_target_green_breath() {
   core::State state;
   state.mode = core::Mode::Pid;
   state.phase = core::Phase::AtSetpoint;
   state.outputPct = 30.0f;  // still trimming at target: readiness wins.
 
-  FakeNeoPixel frame = render(ledInputs(state, core::WifiState::Connected, 0));
-  TEST_ASSERT_EQUAL_UINT8(0, frame.r);
-  TEST_ASSERT_EQUAL_UINT8(170, frame.g);
-  TEST_ASSERT_EQUAL_UINT8(55, frame.b);
+  FakeNeoPixel trough = render(ledInputs(state, core::WifiState::Connected, 0));
+  TEST_ASSERT_EQUAL_UINT8(0, trough.r);
+  TEST_ASSERT_EQUAL_UINT8(43, trough.g);
+  TEST_ASSERT_EQUAL_UINT8(14, trough.b);
 
-  // Solid: the same color at every point of the cycle.
-  frame = render(ledInputs(state, core::WifiState::Connected, 999));
-  TEST_ASSERT_EQUAL_UINT8(0, frame.r);
-  TEST_ASSERT_EQUAL_UINT8(170, frame.g);
-  TEST_ASSERT_EQUAL_UINT8(55, frame.b);
+  // Green, never amber, at every point of the cycle.
+  FakeNeoPixel peak = render(ledInputs(state, core::WifiState::Connected, 1200));
+  TEST_ASSERT_EQUAL_UINT8(0, peak.r);
+  TEST_ASSERT_EQUAL_UINT8(170, peak.g);
+  TEST_ASSERT_EQUAL_UINT8(55, peak.b);
 }
 
-static void test_status_led_driving_amber_pulse() {
+static void test_status_led_driving_amber_breath() {
   core::State state;
   state.mode = core::Mode::Manual;
   state.phase = core::Phase::Heating;
   state.outputPct = 50.0f;
 
-  FakeNeoPixel peak = render(ledInputs(state, core::WifiState::Connected, 500));
+  FakeNeoPixel peak = render(ledInputs(state, core::WifiState::Connected, 1000));
   TEST_ASSERT_EQUAL_UINT8(255, peak.r);
   TEST_ASSERT_EQUAL_UINT8(120, peak.g);
   TEST_ASSERT_EQUAL_UINT8(0, peak.b);
 
   FakeNeoPixel trough = render(ledInputs(state, core::WifiState::Connected, 0));
-  TEST_ASSERT_GREATER_THAN_UINT8(0, trough.r);
-  TEST_ASSERT_LESS_THAN_UINT8(255, trough.r);
-  TEST_ASSERT_GREATER_THAN_UINT8(trough.g, trough.r);
-  TEST_ASSERT_GREATER_THAN_UINT8(0, trough.g);
+  TEST_ASSERT_EQUAL_UINT8(64, trough.r);
+  TEST_ASSERT_EQUAL_UINT8(30, trough.g);
   TEST_ASSERT_EQUAL_UINT8(0, trough.b);
 
   // PID driving shows the same frame as manual driving.
   state.mode = core::Mode::Pid;
   state.outputPct = 100.0f;
   const FakeNeoPixel pidPeak =
-      render(ledInputs(state, core::WifiState::Connected, 500));
+      render(ledInputs(state, core::WifiState::Connected, 1000));
   TEST_ASSERT_EQUAL_UINT8(peak.r, pidPeak.r);
   TEST_ASSERT_EQUAL_UINT8(peak.g, pidPeak.g);
   TEST_ASSERT_EQUAL_UINT8(peak.b, pidPeak.b);
 }
 
-static void test_status_led_connecting_blue_pulse_below_thermal() {
+static void test_status_led_connecting_blue_breath_below_thermal() {
   core::State state;
   state.mode = core::Mode::Off;
 
-  StatusLed::Inputs in = ledInputs(state, core::WifiState::Connecting, 600);
+  StatusLed::Inputs in = ledInputs(state, core::WifiState::Connecting, 1000);
   FakeNeoPixel peak = render(in);
   TEST_ASSERT_EQUAL_UINT8(0, peak.r);
   TEST_ASSERT_EQUAL_UINT8(80, peak.g);
@@ -168,9 +165,8 @@ static void test_status_led_connecting_blue_pulse_below_thermal() {
   in.nowMs = 0;
   FakeNeoPixel trough = render(in);
   TEST_ASSERT_EQUAL_UINT8(0, trough.r);
-  TEST_ASSERT_GREATER_THAN_UINT8(0, trough.g);
-  TEST_ASSERT_LESS_THAN_UINT8(80, trough.g);
-  TEST_ASSERT_GREATER_THAN_UINT8(0, trough.b);
+  TEST_ASSERT_EQUAL_UINT8(20, trough.g);
+  TEST_ASSERT_EQUAL_UINT8(64, trough.b);
 
   // Thermal outranks network: driving turns blue into amber.
   state.mode = core::Mode::Manual;
@@ -188,9 +184,9 @@ static void test_status_led_network_and_idle_breathing() {
   // Setup AP and a lost station are the same "no network" breath.
   StatusLed::Inputs ap = ledInputs(state, core::WifiState::Ap, 0);
   const FakeNeoPixel apTrough = render(ap);
-  TEST_ASSERT_GREATER_THAN_UINT8(0, apTrough.r);
+  TEST_ASSERT_EQUAL_UINT8(30, apTrough.r);
   TEST_ASSERT_EQUAL_UINT8(0, apTrough.g);
-  TEST_ASSERT_GREATER_THAN_UINT8(0, apTrough.b);
+  TEST_ASSERT_EQUAL_UINT8(53, apTrough.b);
 
   StatusLed::Inputs lost = ledInputs(state, core::WifiState::Disconnected, 0);
   const FakeNeoPixel lostTrough = render(lost);
@@ -198,35 +194,35 @@ static void test_status_led_network_and_idle_breathing() {
   TEST_ASSERT_EQUAL_UINT8(apTrough.g, lostTrough.g);
   TEST_ASSERT_EQUAL_UINT8(apTrough.b, lostTrough.b);
 
-  ap.nowMs = 1000;
+  ap.nowMs = 800;
   const FakeNeoPixel apPeak = render(ap);
   TEST_ASSERT_EQUAL_UINT8(120, apPeak.r);
   TEST_ASSERT_EQUAL_UINT8(0, apPeak.g);
   TEST_ASSERT_EQUAL_UINT8(210, apPeak.b);
 
-  // Idle with the network up: green breath.
+  // Idle with the network up: cyan breath (blue-ish, never green's g >> b).
   const FakeNeoPixel idleTrough =
       render(ledInputs(state, core::WifiState::Connected, 0));
   TEST_ASSERT_EQUAL_UINT8(0, idleTrough.r);
-  TEST_ASSERT_GREATER_THAN_UINT8(0, idleTrough.g);
-  TEST_ASSERT_GREATER_THAN_UINT8(idleTrough.b, idleTrough.g);
+  TEST_ASSERT_EQUAL_UINT8(35, idleTrough.g);
+  TEST_ASSERT_EQUAL_UINT8(48, idleTrough.b);
 
   const FakeNeoPixel idlePeak =
-      render(ledInputs(state, core::WifiState::Connected, 1200));
+      render(ledInputs(state, core::WifiState::Connected, 1500));
   TEST_ASSERT_EQUAL_UINT8(0, idlePeak.r);
-  TEST_ASSERT_EQUAL_UINT8(170, idlePeak.g);
-  TEST_ASSERT_EQUAL_UINT8(55, idlePeak.b);
+  TEST_ASSERT_EQUAL_UINT8(140, idlePeak.g);
+  TEST_ASSERT_EQUAL_UINT8(190, idlePeak.b);
 }
 
 int main(int, char **) {
   UNITY_BEGIN();
-  RUN_TEST(test_status_led_fault_is_red_pulse);
+  RUN_TEST(test_status_led_fault_is_red_breath);
   RUN_TEST(test_status_led_faults_share_one_pattern);
   RUN_TEST(test_status_led_stale_shows_fault_pattern);
   RUN_TEST(test_status_led_boot_white);
-  RUN_TEST(test_status_led_at_target_solid_green);
-  RUN_TEST(test_status_led_driving_amber_pulse);
-  RUN_TEST(test_status_led_connecting_blue_pulse_below_thermal);
+  RUN_TEST(test_status_led_at_target_green_breath);
+  RUN_TEST(test_status_led_driving_amber_breath);
+  RUN_TEST(test_status_led_connecting_blue_breath_below_thermal);
   RUN_TEST(test_status_led_network_and_idle_breathing);
   return UNITY_END();
 }

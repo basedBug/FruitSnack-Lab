@@ -13,16 +13,19 @@ constexpr Rgb kWhite{255, 255, 255};
 constexpr Rgb kRed{255, 0, 0};
 constexpr Rgb kAmber{255, 120, 0};
 constexpr Rgb kGreen{0, 170, 55};
+constexpr Rgb kCyan{0, 140, 190};
 constexpr Rgb kBlue{0, 80, 255};
 constexpr Rgb kPurple{120, 0, 210};
 
-// Fault and driving pulse at about 1 Hz; the network states breathe more
-// slowly. Everything is a smooth triangle wave — the LED never hard-blinks.
-constexpr uint32_t kFaultPulseMs = 1000;
-constexpr uint32_t kDrivingPulseMs = 1000;
-constexpr uint32_t kConnectingPulseMs = 1200;
-constexpr uint32_t kNoNetworkBreathMs = 2000;
-constexpr uint32_t kIdleBreathMs = 2400;
+// Every dynamic state is a breath at the same gentle floor; the tempo tracks
+// urgency (fault fastest, idle calmest). Only boot is solid, and the LED
+// never hard-blinks.
+constexpr uint32_t kFaultBreathMs = 1200;
+constexpr uint32_t kAtTargetBreathMs = 2400;
+constexpr uint32_t kDrivingBreathMs = 2000;
+constexpr uint32_t kConnectingBreathMs = 2000;
+constexpr uint32_t kNoNetworkBreathMs = 1600;
+constexpr uint32_t kIdleBreathMs = 3000;
 
 Rgb scaled(const Rgb &frame, float scale) {
   if (scale <= 0.0f) return kOff;
@@ -60,25 +63,27 @@ Rgb frameFor(const StatusLed::Inputs &inputs) {
   const core::State &state = inputs.state;
   const uint32_t nowMs = inputs.nowMs;
 
-  // Any fault, or a stalled control loop, is one red pulse. The next branch
-  // cannot leave the LED dark: every fault path lands here.
+  // Any fault, or a stalled control loop, is one red breath — the most
+  // urgent tempo. The next branch cannot leave the LED dark.
   if (inputs.stale || state.fault != core::FaultReason::None ||
       state.phase == core::Phase::Fault) {
-    return triangleWave(kRed, nowMs, kFaultPulseMs, 0.10f);
+    return breathe(kRed, nowMs, kFaultBreathMs);
   }
 
   if (inputs.booting) return kWhite;
 
-  // Ready: holding at setpoint shows green, even while the PID trims.
-  if (state.phase == core::Phase::AtSetpoint) return kGreen;
+  // Ready: holding at setpoint breathes green, even while the PID trims.
+  if (state.phase == core::Phase::AtSetpoint) {
+    return breathe(kGreen, nowMs, kAtTargetBreathMs);
+  }
 
   // Doing something: heater output in any mode.
   if (state.outputPct > 0.01f) {
-    return triangleWave(kAmber, nowMs, kDrivingPulseMs, 0.15f);
+    return breathe(kAmber, nowMs, kDrivingBreathMs);
   }
 
   if (inputs.wifi == core::WifiState::Connecting) {
-    return triangleWave(kBlue, nowMs, kConnectingPulseMs, 0.20f);
+    return breathe(kBlue, nowMs, kConnectingBreathMs);
   }
 
   // Setup AP and station retries both mean "no network yet".
@@ -87,8 +92,8 @@ Rgb frameFor(const StatusLed::Inputs &inputs) {
     return breathe(kPurple, nowMs, kNoNetworkBreathMs);
   }
 
-  // Idle with the network up.
-  return breathe(kGreen, nowMs, kIdleBreathMs);
+  // Idle with the network up: a cool color for a cool device.
+  return breathe(kCyan, nowMs, kIdleBreathMs);
 }
 
 }  // namespace

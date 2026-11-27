@@ -51,24 +51,24 @@ An open NTC and a cold NTC both rail the ADC with the 4.7 kΩ divider. The therm
 
 ## WS2812 status LED
 
-The onboard WS2812 is driven at low brightness (32/255). Its state machine and driver live in `src/platform/status_led.cpp`; the I/O task supplies `StatusLed::Inputs`. The control task never touches the LED. The boot white flash also serves as a self-test. Every pattern is a smooth pulse or breath — the LED never hard-blinks.
+The onboard WS2812 is driven at low brightness (32/255). Its state machine and driver live in `src/platform/status_led.cpp`; the I/O task supplies `StatusLed::Inputs`. The control task never touches the LED. The boot white flash also serves as a self-test. Every dynamic state is a breath at the same gentle floor; the tempo tracks urgency, boot is the only solid, and the LED never hard-blinks.
 
 | Priority | Condition | Color | Pattern |
 |---|---|---|---|
-| 1 | Fault, or control loop stale | Red | Pulse, ~1 s |
+| 1 | Fault, or control loop stale | Red | Breath, ~1.2 s |
 | 2 | Boot | White | Solid, first 600 ms |
-| 3 | At setpoint (±1 °C) | Green | Solid |
-| 4 | Heater driving (output > 0) | Amber | Pulse, ~1 s |
-| 5 | WiFi connecting | Blue | Pulse, ~1.2 s |
-| 6 | No network (setup AP or retrying) | Purple | Breathe, ~2 s |
-| 7 | Idle, network up | Green | Breathe, ~2.4 s |
+| 3 | At setpoint (±1 °C) | Green | Breath, ~2.4 s |
+| 4 | Heater driving (output > 0) | Amber | Breath, ~2 s |
+| 5 | WiFi connecting | Blue | Breath, ~2 s |
+| 6 | No network (setup AP or retrying) | Purple | Breath, ~1.6 s |
+| 7 | Idle, network up | Cyan | Breath, ~3 s |
 
-The ladder answers only "is anything wrong, is it doing something, is it ready, is the network up" — the dashboard and console carry the details. A stalled control loop shares the fault pulse; `state.seq` in the API tells them apart. Startup reads: white boot flash, blue pulse while connecting, then green (connected) or purple (setup AP or still retrying).
+The ladder answers only "is anything wrong, is it doing something, is it ready, is the network up" — the dashboard and console carry the details. A stalled control loop shares the fault breath; `state.seq` in the API tells them apart. Startup reads: white boot flash, blue breath while connecting, then green (connected) or purple (setup AP or still retrying). Idle is cyan — a cool color for a cool, dormant device — and the heater's life runs cyan → amber → green (idle, heating, at target).
 
 If an external 5 V WS2812 strip is used later, add a 330 Ω series resistor, a 100 µF bulk capacitor, a common ground and a 3.3 V → 5 V level shifter.
 
 ## Safety limitations
 
-- There is no task watchdog. If the control task hangs while the LEDC output is non-zero, the PWM peripheral can continue driving the gate. The status LED joins the red fault pulse, but it does not cut the output. A hardware fuse and gate pull-down are the final protection.
+- There is no task watchdog. If the control task hangs while the LEDC output is non-zero, the PWM peripheral can continue driving the gate. The status LED joins the red fault breath, but it does not cut the output. A hardware fuse and gate pull-down are the final protection.
 - The 4.7 kΩ divider cannot distinguish an open NTC from a cold NTC. The thermal-runaway supervisor covers this in PID and Manual modes, but it is not a substitute for a hardware thermal fuse.
 - The setup AP is open and the API has no authentication. Run the device on a trusted network.
