@@ -8,7 +8,7 @@
 
 namespace api {
 
-void fillDiagnostics(core::State &state, const WifiService &wifi);
+void fillDiagnostics(core::Diagnostics &diagnostics, const WifiService &wifi);
 
 void stateToJson(JsonDocument &doc, const core::State &state);
 void configToJson(JsonDocument &doc, const core::Settings &settings);

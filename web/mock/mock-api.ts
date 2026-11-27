@@ -475,24 +475,32 @@ class Simulator {
 
   info(): Info {
     return {
-      firmware: 'FruitSnack',
-      version: '2.0.0',
-      chip: 'ESP32-S3',
-      sdk: 'v5.5.4',
-      core: '3.3.8',
-      heapSize: 327_680,
-      freeHeap: 181_948,
-      minFreeHeap: 170_048,
-      flashSize: 8_388_608,
-      psramSize: 2_097_152,
       uptime: this.uptime,
-      ip: '192.168.1.42',
-      rssi: -54,
-      hostname: 'fruitsnack',
-      wifi: 'connected',
-      dashboard: true,
-      littlefsTotal: 2_031_616,
-      littlefsUsed: 188_837,
+      device: {
+        firmware: 'FruitSnack',
+        version: '2.0.0',
+        chip: 'ESP32-S3',
+        sdk: 'v5.5.4',
+        core: '3.3.8',
+      },
+      memory: {
+        heapSize: 327_680,
+        freeHeap: 181_948,
+        minFreeHeap: 170_048,
+        psramSize: 2_097_152,
+      },
+      storage: {
+        flashSize: 8_388_608,
+        dashboard: true,
+        littlefsTotal: 2_031_616,
+        littlefsUsed: 188_837,
+      },
+      network: {
+        ip: '192.168.1.42',
+        rssi: -54,
+        hostname: 'fruitsnack',
+        wifi: 'connected',
+      },
     };
   }
 

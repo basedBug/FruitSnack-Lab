@@ -82,6 +82,19 @@ struct SensorReading {
   float resistanceOhms = 0.0f;
 };
 
+/// Application-layer diagnostics, reported in the `system` group of
+/// `GET /api/state`. Filled by the app layer; the control core never
+/// touches these.
+struct Diagnostics {
+  uint32_t freeHeap = 0;
+  uint32_t minFreeHeap = 0;
+  uint8_t heapFragmentation = 0;
+  int32_t wifiRssi = 0;
+  WifiState wifiState = WifiState::Disconnected;
+  char ipAddress[16] = {0};
+  char hostname[32] = {0};
+};
+
 struct State {
   uint32_t seq = 0;
   uint32_t uptimeMs = 0;
@@ -102,15 +115,7 @@ struct State {
   PidTerms terms{};
   SensorReading sensor{};
   uint32_t loopHz = 0;
-
-  // Filled by the application layer for API / UI consumers.
-  uint32_t freeHeap = 0;
-  uint32_t minFreeHeap = 0;
-  uint8_t heapFragmentation = 0;
-  int32_t wifiRssi = 0;
-  WifiState wifiState = WifiState::Disconnected;
-  char ipAddress[16] = {0};
-  char hostname[32] = {0};
+  Diagnostics diagnostics{};
 };
 
 struct Sample {

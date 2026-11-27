@@ -10,7 +10,6 @@ class HeaterPwm {
   void off();
   bool ready() const { return ready_; }
   uint32_t dutyCount() const { return ready_ ? count_ : 0; }
-  uint32_t maxDuty() const { return maxCount_; }
 
  private:
   uint32_t toCount(float percent) const;

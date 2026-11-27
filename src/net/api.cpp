@@ -25,23 +25,23 @@ bool readFloat(JsonVariantConst value, float &out) {
 
 }  // namespace
 
-void fillDiagnostics(core::State &state, const WifiService &wifi) {
-  state.freeHeap = ESP.getFreeHeap();
-  state.minFreeHeap = ESP.getMinFreeHeap();
+void fillDiagnostics(core::Diagnostics &diag, const WifiService &wifi) {
+  diag.freeHeap = ESP.getFreeHeap();
+  diag.minFreeHeap = ESP.getMinFreeHeap();
   const uint32_t maxAlloc = ESP.getMaxAllocHeap();
-  if (state.freeHeap > 0) {
+  if (diag.freeHeap > 0) {
     // ESP-IDF defines fragmentation as 100 minus the largest free block
     // as a share of the FREE heap, not of the total heap.
     const uint32_t largestPct = static_cast<uint32_t>(
-        static_cast<uint64_t>(maxAlloc) * 100ull / state.freeHeap);
-    state.heapFragmentation =
+        static_cast<uint64_t>(maxAlloc) * 100ull / diag.freeHeap);
+    diag.heapFragmentation =
         static_cast<uint8_t>(largestPct >= 100 ? 0 : 100 - largestPct);
   }
-  state.wifiState = wifi.state();
-  state.wifiRssi = wifi.rssi();
-  core::copyText(state.ipAddress, sizeof(state.ipAddress),
+  diag.wifiState = wifi.state();
+  diag.wifiRssi = wifi.rssi();
+  core::copyText(diag.ipAddress, sizeof(diag.ipAddress),
                  wifi.ipAddress().c_str());
-  core::copyText(state.hostname, sizeof(state.hostname),
+  core::copyText(diag.hostname, sizeof(diag.hostname),
                  wifi.hostname().c_str());
 }
 
@@ -82,13 +82,14 @@ void stateToJson(JsonDocument &doc, const core::State &state) {
   setFinite(sensor, "resistance", state.sensor.resistanceOhms);
 
   JsonObject system = root["system"].to<JsonObject>();
-  system["freeHeap"] = state.freeHeap;
-  system["minFreeHeap"] = state.minFreeHeap;
-  system["heapFragmentation"] = state.heapFragmentation;
-  system["wifi"] = core::wifiStateName(state.wifiState);
-  system["rssi"] = state.wifiRssi;
-  system["ip"] = state.ipAddress;
-  system["hostname"] = state.hostname;
+  const core::Diagnostics &diag = state.diagnostics;
+  system["freeHeap"] = diag.freeHeap;
+  system["minFreeHeap"] = diag.minFreeHeap;
+  system["heapFragmentation"] = diag.heapFragmentation;
+  system["wifi"] = core::wifiStateName(diag.wifiState);
+  system["rssi"] = diag.wifiRssi;
+  system["ip"] = diag.ipAddress;
+  system["hostname"] = diag.hostname;
 }
 
 void configToJson(JsonDocument &doc, const core::Settings &settings) {

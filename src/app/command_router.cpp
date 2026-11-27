@@ -153,8 +153,10 @@ CommandReply CommandRouter::cmdStatus(const String *, int) {
            state.heaterOn ? "on" : "off", state.pwmReady ? "ready" : "detached",
            core::sensorStatusName(state.sensor.status), state.sensor.adcMillivolts,
            static_cast<unsigned>(state.sensor.adcRaw), state.sensor.resistanceOhms,
-           static_cast<double>(state.loopHz), core::wifiStateName(state.wifiState),
-           state.ipAddress, static_cast<int>(state.wifiRssi));
+           static_cast<double>(state.loopHz),
+           core::wifiStateName(state.diagnostics.wifiState),
+           state.diagnostics.ipAddress,
+           static_cast<int>(state.diagnostics.wifiRssi));
   reply.text = buffer;
   return reply;
 }
@@ -368,9 +370,10 @@ CommandReply CommandRouter::cmdWifi(const String *args, int count) {
     const core::State state = stateProvider_();
     char buffer[180];
     snprintf(buffer, sizeof(buffer), "state=%s ip=%s host=%s ssid=%s rssi=%d",
-             core::wifiStateName(state.wifiState), state.ipAddress,
-             state.hostname, wifi_->ssid().c_str(),
-             static_cast<int>(state.wifiRssi));
+             core::wifiStateName(state.diagnostics.wifiState),
+             state.diagnostics.ipAddress, state.diagnostics.hostname,
+             wifi_->ssid().c_str(),
+             static_cast<int>(state.diagnostics.wifiRssi));
     reply.text = buffer;
     return reply;
   }
@@ -409,13 +412,14 @@ CommandReply CommandRouter::cmdInfo(const String *, int) {
            "%s %s\nchip=%s heap=%u min=%u flash=%u psram=%u\n"
            "uptime=%lu ms ip=%s host=%s wifi=%s rssi=%d",
            FW_NAME, FW_VERSION, ESP.getChipModel(),
-           static_cast<unsigned>(state.freeHeap),
-           static_cast<unsigned>(state.minFreeHeap),
+           static_cast<unsigned>(state.diagnostics.freeHeap),
+           static_cast<unsigned>(state.diagnostics.minFreeHeap),
            static_cast<unsigned>(ESP.getFlashChipSize()),
            static_cast<unsigned>(ESP.getPsramSize()),
-           static_cast<unsigned long>(state.uptimeMs), state.ipAddress,
-           state.hostname, core::wifiStateName(state.wifiState),
-           static_cast<int>(state.wifiRssi));
+           static_cast<unsigned long>(state.uptimeMs), state.diagnostics.ipAddress,
+           state.diagnostics.hostname,
+           core::wifiStateName(state.diagnostics.wifiState),
+           static_cast<int>(state.diagnostics.wifiRssi));
   reply.text = buffer;
   return reply;
 }

@@ -27,6 +27,7 @@ class WifiService {
   void startSta();
   void startAp();
   void reconnectNow();
+  void markDisconnected(uint32_t nowMs);
   void scheduleRetry(uint32_t nowMs);
   void startMdns();
   void stopMdns();

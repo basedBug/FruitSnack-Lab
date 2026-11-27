@@ -103,24 +103,32 @@ export interface ConfigPatch {
 }
 
 export interface Info {
-  firmware: string;
-  version: string;
-  chip: string;
-  sdk: string;
-  core: string;
-  heapSize: number;
-  freeHeap: number;
-  minFreeHeap: number;
-  flashSize: number;
-  psramSize: number;
   uptime: number;
-  ip: string;
-  rssi: number;
-  hostname: string;
-  wifi: string;
-  dashboard: boolean;
-  littlefsTotal: number;
-  littlefsUsed: number;
+  device: {
+    firmware: string;
+    version: string;
+    chip: string;
+    sdk: string;
+    core: string;
+  };
+  memory: {
+    heapSize: number;
+    freeHeap: number;
+    minFreeHeap: number;
+    psramSize: number;
+  };
+  storage: {
+    flashSize: number;
+    dashboard: boolean;
+    littlefsTotal: number;
+    littlefsUsed: number;
+  };
+  network: {
+    wifi: string;
+    rssi: number;
+    ip: string;
+    hostname: string;
+  };
 }
 
 export interface Sample {

@@ -68,6 +68,12 @@ void WifiService::startAp() {
   }
 }
 
+void WifiService::markDisconnected(uint32_t nowMs) {
+  connecting_ = false;
+  state_ = core::WifiState::Disconnected;
+  scheduleRetry(nowMs);
+}
+
 void WifiService::scheduleRetry(uint32_t nowMs) {
   retryAtMs_ = nowMs + backoffMs_;
   uint32_t next = backoffMs_ * 2U;
@@ -117,29 +123,24 @@ void WifiService::loop(uint32_t nowMs) {
 
   if (linkUp_) {
     linkUp_ = false;
-    connecting_ = false;
-    state_ = core::WifiState::Disconnected;
     stopMdns();
     gLogger.warn("wifi: link lost (status %d)", static_cast<int>(status));
-    scheduleRetry(nowMs);
+    markDisconnected(nowMs);
     return;
   }
 
   if (connecting_) {
     if (status == WL_CONNECT_FAILED || status == WL_NO_SSID_AVAIL) {
-      connecting_ = false;
-      state_ = core::WifiState::Disconnected;
       WiFi.disconnect(false, false);
-      gLogger.warn("wifi: connection failed (status %d)", static_cast<int>(status));
-      scheduleRetry(nowMs);
+      gLogger.warn("wifi: connection failed (status %d)",
+                   static_cast<int>(status));
+      markDisconnected(nowMs);
       return;
     }
     if (nowMs - attemptMs_ >= WIFI_CONNECT_TIMEOUT_MS) {
-      connecting_ = false;
-      state_ = core::WifiState::Disconnected;
       WiFi.disconnect(false, false);
       gLogger.warn("wifi: connect timed out");
-      scheduleRetry(nowMs);
+      markDisconnected(nowMs);
     }
     return;
   }

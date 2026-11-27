@@ -217,19 +217,19 @@ export class AdvancedView {
   private renderInfo(info: Info): void {
     this.deviceInfo.replaceChildren();
     const rows: Array<[string, string]> = [
-      ['Firmware', `${info.firmware} ${info.version}`],
-      ['Chip', info.chip],
-      ['SDK', info.sdk],
-      ['Core', info.core],
-      ['Hostname', info.hostname],
-      ['IP', info.ip || '--'],
-      ['WiFi', `${info.wifi}${info.rssi ? ` · ${info.rssi} dBm` : ''}`],
+      ['Firmware', `${info.device.firmware} ${info.device.version}`],
+      ['Chip', info.device.chip],
+      ['SDK', info.device.sdk],
+      ['Core', info.device.core],
+      ['Hostname', info.network.hostname],
+      ['IP', info.network.ip || '--'],
+      ['WiFi', `${info.network.wifi}${info.network.rssi ? ` · ${info.network.rssi} dBm` : ''}`],
       ['Uptime', duration(info.uptime)],
-      ['Heap', `${Math.round(info.freeHeap / 1024)} KiB free`],
-      ['Flash', `${Math.round(info.flashSize / 1024 / 1024)} MiB`],
-      ['PSRAM', info.psramSize > 0 ? `${Math.round(info.psramSize / 1024 / 1024)} MiB` : 'none'],
-      ['LittleFS', info.littlefsTotal > 0 ? `${Math.round(info.littlefsUsed / 1024)} / ${Math.round(info.littlefsTotal / 1024)} KiB` : 'not mounted'],
-      ['Dashboard', info.dashboard ? 'installed' : 'missing'],
+      ['Heap', `${Math.round(info.memory.freeHeap / 1024)} KiB free`],
+      ['Flash', `${Math.round(info.storage.flashSize / 1024 / 1024)} MiB`],
+      ['PSRAM', info.memory.psramSize > 0 ? `${Math.round(info.memory.psramSize / 1024 / 1024)} MiB` : 'none'],
+      ['LittleFS', info.storage.littlefsTotal > 0 ? `${Math.round(info.storage.littlefsUsed / 1024)} / ${Math.round(info.storage.littlefsTotal / 1024)} KiB` : 'not mounted'],
+      ['Dashboard', info.storage.dashboard ? 'installed' : 'missing'],
     ];
     for (const [key, value] of rows) {
       const row = document.createElement('div');

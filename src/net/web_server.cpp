@@ -290,24 +290,32 @@ void WebServer::handleLogs(AsyncWebServerRequest *request) {
 
 void WebServer::handleInfo(AsyncWebServerRequest *request) {
   JsonDocument doc;
-  doc["firmware"] = FW_NAME;
-  doc["version"] = FW_VERSION;
-  doc["chip"] = ESP.getChipModel();
-  doc["sdk"] = ESP.getSdkVersion();
-  doc["core"] = ESP.getCoreVersion();
-  doc["heapSize"] = ESP.getHeapSize();
-  doc["freeHeap"] = ESP.getFreeHeap();
-  doc["minFreeHeap"] = ESP.getMinFreeHeap();
-  doc["flashSize"] = ESP.getFlashChipSize();
-  doc["psramSize"] = ESP.getPsramSize();
   doc["uptime"] = millis();
-  doc["ip"] = wifi_->ipAddress().c_str();
-  doc["rssi"] = wifi_->rssi();
-  doc["hostname"] = wifi_->hostname().c_str();
-  doc["wifi"] = core::wifiStateName(wifi_->state());
-  doc["dashboard"] = mounted_ && LittleFS.exists(kIndexPath);
-  doc["littlefsTotal"] = mounted_ ? LittleFS.totalBytes() : 0;
-  doc["littlefsUsed"] = mounted_ ? LittleFS.usedBytes() : 0;
+
+  JsonObject device = doc["device"].to<JsonObject>();
+  device["firmware"] = FW_NAME;
+  device["version"] = FW_VERSION;
+  device["chip"] = ESP.getChipModel();
+  device["sdk"] = ESP.getSdkVersion();
+  device["core"] = ESP.getCoreVersion();
+
+  JsonObject memory = doc["memory"].to<JsonObject>();
+  memory["heapSize"] = ESP.getHeapSize();
+  memory["freeHeap"] = ESP.getFreeHeap();
+  memory["minFreeHeap"] = ESP.getMinFreeHeap();
+  memory["psramSize"] = ESP.getPsramSize();
+
+  JsonObject storage = doc["storage"].to<JsonObject>();
+  storage["flashSize"] = ESP.getFlashChipSize();
+  storage["dashboard"] = mounted_ && LittleFS.exists(kIndexPath);
+  storage["littlefsTotal"] = mounted_ ? LittleFS.totalBytes() : 0;
+  storage["littlefsUsed"] = mounted_ ? LittleFS.usedBytes() : 0;
+
+  JsonObject network = doc["network"].to<JsonObject>();
+  network["wifi"] = core::wifiStateName(wifi_->state());
+  network["rssi"] = wifi_->rssi();
+  network["ip"] = wifi_->ipAddress().c_str();
+  network["hostname"] = wifi_->hostname().c_str();
   sendJson(request, 200, doc);
 }
 

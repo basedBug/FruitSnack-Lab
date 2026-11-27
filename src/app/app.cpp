@@ -192,7 +192,7 @@ core::State App::snapshot() {
     state = core::State{};
   }
   state.uptimeMs = millis();
-  api::fillDiagnostics(state, wifi_);
+  api::fillDiagnostics(state.diagnostics, wifi_);
   return state;
 }
 
