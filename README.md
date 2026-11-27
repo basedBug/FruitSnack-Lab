@@ -174,7 +174,7 @@ src/platform/   ADC, PWM, NVS, WiFi, status LED policy/driver, UART and logging
 src/net/        REST/SSE server and JSON serialization
 web/            Vite/TypeScript dashboard source
 data/           built dashboard, flashed to LittleFS
-test/test_core/ native Unity tests
+test/           native Unity test suites
 docs/           architecture, API, hardware and UART notes
 matlab/         frozen MATLAB/Simulink tooling
 ```
