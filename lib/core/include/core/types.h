@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <cstring>
 
-#include "core/config.h"
+#include "core/constants.h"
 
 namespace core {
 

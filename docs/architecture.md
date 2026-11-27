@@ -72,7 +72,7 @@ The heater pin is driven low before LEDC attach. The initial mode is always `off
   - Manual: output ≥ 50 %, temperature below 100 °C, 300 s window, minimum 5 °C rise.
   - A trip latches until reboot.
 
-The supervisor is intentionally conservative. If a real hotend has a very slow thermal response, tune the constants in `lib/core/include/core/config.h` and re-run the native safety tests.
+The supervisor is intentionally conservative. If a real hotend has a very slow thermal response, tune the constants in `lib/core/include/core/constants.h` and re-run the native safety tests.
 
 ## Web data flow
 
