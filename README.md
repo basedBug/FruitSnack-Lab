@@ -103,10 +103,11 @@ For a real controller, use `npm run dev` instead. It proxies `/api` to `http://f
 ```bash
 pio test -e native
 pio run -e esp32s3_n8r2
-pio run -e esp32s3_n16r8
 python tools/check_webui.py
 python tools/check_secrets.py
 ```
+
+Routine checks build only the default `esp32s3_n8r2` environment. Build `esp32s3_n16r8` only when flashing that board (see [Build and flash](#build-and-flash)).
 
 The native environment tests the control core (thermistor conversion/filtering, safety and thermal-runaway latches, telemetry ring behavior, settings validation and UART frame bytes) plus the status-LED policy against a host NeoPixel stub. It has no Arduino dependency.
 
