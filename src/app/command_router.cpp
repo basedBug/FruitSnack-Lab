@@ -144,12 +144,12 @@ CommandReply CommandRouter::cmdStatus(const String *, int) {
   char buffer[320];
   snprintf(buffer, sizeof(buffer),
            "mode=%s phase=%s fault=%s\ntemp=%.2f C raw=%.2f C set=%.2f C\n"
-           "output=%.1f %% duty=%.0f heater=%s pwm=%s\n"
-           "sensor=%s adc=%.0f mV raw=%u resistance=%.0f ohm\n"
+           "output=%.1f %% heater=%s pwm=%s\n"
+           "sensor=%s adc=%.0f mV counts=%u resistance=%.0f ohm\n"
            "loop=%.0f Hz wifi=%s ip=%s rssi=%d",
            core::modeName(state.mode), core::phaseName(state.phase),
            core::faultName(state.fault), state.temperatureC,
-           state.temperatureRawC, state.setpointC, state.outputPct, state.duty,
+           state.temperatureRawC, state.setpointC, state.outputPct,
            state.heaterOn ? "on" : "off", state.pwmReady ? "ready" : "detached",
            core::sensorStatusName(state.sensor.status), state.sensor.adcMillivolts,
            static_cast<unsigned>(state.sensor.adcRaw), state.sensor.resistanceOhms,
@@ -271,6 +271,10 @@ CommandReply CommandRouter::cmdConfig(const String *args, int count) {
   key.toLowerCase();
   const String value = args[3];
 
+  if (key == "kp" || key == "ki" || key == "kd") {
+    return fail("use 'pid <kp> <ki> <kd>' and 'save' to change gains");
+  }
+
   if (key == "hostname") {
     core::copyText(settings.hostname, sizeof(settings.hostname), value.c_str());
   } else {
@@ -281,9 +285,6 @@ CommandReply CommandRouter::cmdConfig(const String *args, int count) {
     else if (key == "limit") settings.outputLimitPct = numeric;
     else if (key == "offset") settings.sensorOffsetC = numeric;
     else if (key == "pullup") settings.ntcPullupOhms = numeric;
-    else if (key == "kp") settings.gains.kp = numeric;
-    else if (key == "ki") settings.gains.ki = numeric;
-    else if (key == "kd") settings.gains.kd = numeric;
     else {
       return fail("unknown config key");
     }
@@ -291,12 +292,10 @@ CommandReply CommandRouter::cmdConfig(const String *args, int count) {
 
   core::sanitizeSettings(settings);
 
-  // Keep live gains when this change is unrelated to tuning. They are only
-  // persisted through an explicit gains save or the `save` command.
-  const bool gainKey = key == "kp" || key == "ki" || key == "kd";
-  const core::PidGains live =
-      stateProvider_ ? stateProvider_().gains : settings.gains;
-  core::Settings applied = core::withLiveGains(settings, live, gainKey);
+  // Gains change only through `pid` + `save`, so a config write must not
+  // revert gains that were applied live but not persisted yet.
+  core::Settings applied = settings;
+  if (stateProvider_) applied.gains = stateProvider_().gains;
 
   core::Command command;
   command.type = core::Command::Type::ApplySettings;
@@ -312,7 +311,7 @@ CommandReply CommandRouter::cmdSensor(const String *, int) {
   const core::State state = stateProvider_();
   char buffer[220];
   snprintf(buffer, sizeof(buffer),
-           "status=%s temp=%.2f raw=%.2f adc=%.0f mV raw=%u resistance=%.0f ohm\n"
+           "status=%s temp=%.2f raw=%.2f adc=%.0f mV counts=%u resistance=%.0f ohm\n"
            "fault=%s pwm=%s",
            core::sensorStatusName(state.sensor.status), state.temperatureC,
            state.temperatureRawC, state.sensor.adcMillivolts,

@@ -325,7 +325,6 @@ class Simulator {
         temp: round(temp, 2),
         sp: this.setpoint,
         out: round(this.phase === 'fault' ? 0 : output, 1),
-        duty: Math.round((this.phase === 'fault' ? 0 : output) * 2.55),
       });
     }
   }
@@ -409,13 +408,7 @@ class Simulator {
       temp: round(this.temperature ?? 0, 2),
       sp: round(this.setpoint, 2),
       out: round(this.output, 1),
-      duty: this.duty(),
     };
-  }
-
-  private duty(): number {
-    if (this.fault !== 'none' || !this.pwmReady) return 0;
-    return Math.round((this.output / 100) * 255);
   }
 
   state(): State {
@@ -432,9 +425,7 @@ class Simulator {
       fault: this.fault,
       setpoint: round(this.setpoint, 1),
       temperature: this.temperature === null ? null : round(this.temperature, 2),
-      temperatureRaw: this.temperature === null ? null : round(this.temperature - 0.3, 2),
       output: round(this.output, 1),
-      duty: this.duty(),
       heaterOn: this.mode !== 'off' && this.output > 0 && this.fault === 'none' && this.pwmReady,
       pwmReady: this.pwmReady,
       maxTemperature: this.maxTemperature,
@@ -446,8 +437,9 @@ class Simulator {
       sensor: {
         status: this.sensorStatus,
         valid: this.sensorValid,
+        temperatureRaw: this.temperature === null ? null : round(this.temperature - 0.3, 2),
         adcMv: this.sensorValid ? 985 : 3300,
-        adcRaw: this.sensorValid ? 1222 : 4095,
+        adcCounts: this.sensorValid ? 1222 : 4095,
         resistance: this.sensorValid ? 2000 : null,
       },
       system: {

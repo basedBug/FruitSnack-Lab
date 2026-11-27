@@ -168,7 +168,7 @@ export class AdvancedView {
   private renderState(state: State): void {
     this.stateJson.textContent = JSON.stringify(state, null, 2);
     this.sensorDiag.textContent =
-      `ADC ${num(state.sensor.adcMv, 0)} mV · raw ${state.sensor.adcRaw} · ` +
+      `ADC ${num(state.sensor.adcMv, 0)} mV · counts ${state.sensor.adcCounts} · ` +
       `${num(state.sensor.resistance, 0)} Ω · ${state.sensor.status}`;
   }
 

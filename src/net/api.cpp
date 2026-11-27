@@ -28,12 +28,14 @@ bool readFloat(JsonVariantConst value, float &out) {
 void fillDiagnostics(core::State &state, const WifiService &wifi) {
   state.freeHeap = ESP.getFreeHeap();
   state.minFreeHeap = ESP.getMinFreeHeap();
-  const uint32_t heapSize = ESP.getHeapSize();
   const uint32_t maxAlloc = ESP.getMaxAllocHeap();
-  if (heapSize > 0) {
-    const uint32_t freePct = static_cast<uint32_t>(
-        static_cast<uint64_t>(maxAlloc) * 100ull / heapSize);
-    state.heapFragmentation = static_cast<uint8_t>(freePct >= 100 ? 0 : 100 - freePct);
+  if (state.freeHeap > 0) {
+    // ESP-IDF defines fragmentation as 100 minus the largest free block
+    // as a share of the FREE heap, not of the total heap.
+    const uint32_t largestPct = static_cast<uint32_t>(
+        static_cast<uint64_t>(maxAlloc) * 100ull / state.freeHeap);
+    state.heapFragmentation =
+        static_cast<uint8_t>(largestPct >= 100 ? 0 : 100 - largestPct);
   }
   state.wifiState = wifi.state();
   state.wifiRssi = wifi.rssi();
@@ -52,9 +54,7 @@ void stateToJson(JsonDocument &doc, const core::State &state) {
   root["fault"] = core::faultName(state.fault);
   setFinite(root, "setpoint", state.setpointC);
   setFinite(root, "temperature", state.temperatureC);
-  setFinite(root, "temperatureRaw", state.temperatureRawC);
   setFinite(root, "output", state.outputPct);
-  setFinite(root, "duty", state.duty);
   root["heaterOn"] = state.heaterOn;
   root["pwmReady"] = state.pwmReady;
   setFinite(root, "maxTemperature", state.maxTemperatureC);
@@ -74,8 +74,9 @@ void stateToJson(JsonDocument &doc, const core::State &state) {
   JsonObject sensor = root["sensor"].to<JsonObject>();
   sensor["status"] = core::sensorStatusName(state.sensor.status);
   sensor["valid"] = state.sensor.valid;
+  setFinite(sensor, "temperatureRaw", state.temperatureRawC);
   setFinite(sensor, "adcMv", state.sensor.adcMillivolts);
-  sensor["adcRaw"] = state.sensor.adcRaw;
+  sensor["adcCounts"] = state.sensor.adcRaw;
   setFinite(sensor, "resistance", state.sensor.resistanceOhms);
 
   JsonObject system = root["system"].to<JsonObject>();
@@ -109,7 +110,6 @@ void sampleToJson(JsonArray &array, const core::Sample &sample) {
   setFinite(object, "temp", sample.temperatureC);
   setFinite(object, "sp", sample.setpointC);
   setFinite(object, "out", sample.outputPct);
-  setFinite(object, "duty", sample.duty);
 }
 
 void logToJson(JsonObject &object, const LogLine &line) {
@@ -150,9 +150,6 @@ bool applyJsonToSettings(JsonVariantConst json, core::Settings &settings,
       {"outputLimit", &settings.outputLimitPct},
       {"sensorOffset", &settings.sensorOffsetC},
       {"ntcPullupOhms", &settings.ntcPullupOhms},
-      {"kp", &settings.gains.kp},
-      {"ki", &settings.gains.ki},
-      {"kd", &settings.gains.kd},
   };
   for (const FloatField &field : fields) {
     if (!object[field.key].isNull()) {

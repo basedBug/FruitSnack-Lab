@@ -15,9 +15,7 @@ Base URL: `http://<device>/`. All request and response bodies are JSON. There is
   "fault": "none",
   "setpoint": 200.0,
   "temperature": 187.4,
-  "temperatureRaw": 187.1,
   "output": 73.2,
-  "duty": 186,
   "heaterOn": true,
   "pwmReady": true,
   "maxTemperature": 250.0,
@@ -29,8 +27,9 @@ Base URL: `http://<device>/`. All request and response bodies are JSON. There is
   "sensor": {
     "status": "ok",
     "valid": true,
+    "temperatureRaw": 187.1,
     "adcMv": 985.0,
-    "adcRaw": 1222,
+    "adcCounts": 1222,
     "resistance": 2000.0
   },
   "system": {
@@ -45,7 +44,7 @@ Base URL: `http://<device>/`. All request and response bodies are JSON. There is
 }
 ```
 
-`duty` is the raw LEDC count, not a percentage. `output` is percent. `fault` is one of `none`, `sensor-short`, `sensor-open`, `sensor-range`, `overtemp`, `runaway`, `pwm-failure`.
+`output` is the heater drive in percent. The raw LEDC count exists only in the UART telemetry frames (see [uart.md](uart.md)). All timestamps (`uptime`, `t`, `ts`) are milliseconds since boot. `mode` is the control mode you selected; `phase` is the thermal state derived from it. `temperature` includes the `sensorOffset` trim; `sensor.temperatureRaw` is the batch median before it. `sensor.status` is one of `ok`, `below-range`, `short`, `open`, `range`; the last three are faults, and `below-range` is a valid reading railed at the top of the ADC range. `fault` is one of `none`, `sensor-short`, `sensor-open`, `sensor-range`, `overtemp`, `runaway`, `pwm-failure`.
 
 ## Config
 
@@ -69,7 +68,7 @@ Base URL: `http://<device>/`. All request and response bodies are JSON. There is
 
 The WiFi password is never returned. `kp`, `ki` and `kd` here are the persisted gains; `/api/state` reports the controller's live gains under `pid.gains`.
 
-`POST /api/config` accepts any subset of the same numeric keys plus `hostname`, `wifiSsid` and `wifiPassword`. The merged settings are validated and stored in NVS. A WiFi credential change is applied by the I/O task and may drop the current connection.
+`POST /api/config` accepts any subset of the same numeric keys plus `hostname`, `wifiSsid` and `wifiPassword`. The merged settings are validated and stored in NVS. A WiFi credential change is applied by the I/O task and may drop the current connection. Gain keys (`kp`, `ki`, `kd`) are rejected here; use `POST /api/pid` to change gains.
 
 ## Writes
 
@@ -91,7 +90,7 @@ Errors use the HTTP status and `{"ok":false,"error":"..."}`.
 `GET /api/telemetry?since=<ms>&limit=<n>`
 
 ```json
-{"samples":[{"t":206000,"temp":187.4,"sp":200.0,"out":73.2,"duty":186}]}
+{"samples":[{"t":206000,"temp":187.4,"sp":200.0,"out":73.2}]}
 ```
 
 The device ring holds 1200 samples (300 s at 4 Hz). The HTTP response is capped at 400 samples. `since=0` returns the newest 400 samples (initial chart history); a non-zero `since` returns samples newer than that uptime. The UI fills the longer chart window from the SSE stream.

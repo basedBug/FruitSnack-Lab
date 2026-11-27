@@ -13,7 +13,6 @@ import {
   parseNumber,
   setIfNotFocused,
   setText,
-  whole,
 } from '../dom';
 import { store } from '../store';
 import type { Connection, Mode, State } from '../types';
@@ -323,7 +322,6 @@ export class DashboardView {
       setText('dash-setpoint', '--');
       setText('dash-delta', '--');
       setText('dash-output', '--');
-      setText('dash-duty', '--');
       setText('dash-raw', '--');
       setText('dash-loop', '--');
       setText('rail-max', 'limit --');
@@ -343,7 +341,7 @@ export class DashboardView {
     const maximum = finite(state.maxTemperature, 350);
     const temperature = state.sensor.valid ? maybe(state.temperature) : null;
     const setpoint = maybe(state.setpoint);
-    const rawTemperature = state.sensor.valid ? maybe(state.temperatureRaw) : null;
+    const rawTemperature = state.sensor.valid ? maybe(state.sensor.temperatureRaw) : null;
     const phase = visualPhase(state);
     const faulted = state.fault !== 'none' || !state.pwmReady;
 
@@ -366,7 +364,6 @@ export class DashboardView {
     this.sensorChip.dataset.tone = !state.sensor.valid ? 'error' : state.sensor.status !== 'ok' ? 'warn' : '';
 
     setText('dash-output', state.pwmReady ? `${num(state.output, 1)} %` : '--');
-    setText('dash-duty', state.pwmReady ? `${whole(state.duty)} / 255` : '--');
     setText('dash-raw', rawTemperature === null ? '--' : `${num(rawTemperature, 2)} °C`);
     setText('dash-loop', `${num(state.loopHz, 0)} Hz`);
     setText('rail-max', `max ${maximum.toFixed(0)} °C`);
@@ -471,7 +468,7 @@ export class DashboardView {
     const adc = state.sensor.adcMv === null ? '--' : `${num(state.sensor.adcMv, 0)} mV`;
     const resistance = state.sensor.resistance === null ? '--' : `${num(state.sensor.resistance, 0)} Ω`;
     this.probeInline.textContent =
-      `ADC ${adc} · raw ${state.sensor.adcRaw} · ${resistance} · ${state.sensor.status}`;
+      `ADC ${adc} · counts ${state.sensor.adcCounts} · ${resistance} · ${state.sensor.status}`;
   }
 
   private setHeaterPill(on: boolean, known = true): void {

@@ -94,10 +94,4 @@ bool sanitizeSettings(Settings &settings) {
   return true;
 }
 
-Settings withLiveGains(Settings patched, const PidGains &live,
-                       bool gainsInPatch) {
-  if (!gainsInPatch) patched.gains = live;
-  return patched;
-}
-
 }  // namespace core

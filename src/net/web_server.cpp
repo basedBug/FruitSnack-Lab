@@ -204,6 +204,11 @@ void WebServer::handleConfigGet(AsyncWebServerRequest *request) {
 
 void WebServer::handleConfigPost(AsyncWebServerRequest *request,
                                  JsonVariant &json) {
+  if (!json["kp"].isNull() || !json["ki"].isNull() || !json["kd"].isNull()) {
+    sendError(request, 400, "use POST /api/pid to change gains");
+    return;
+  }
+
   core::Settings stored = settings_->current();
   String error;
   if (!api::applyJsonToSettings(json, stored, error)) {
@@ -211,13 +216,10 @@ void WebServer::handleConfigPost(AsyncWebServerRequest *request,
     return;
   }
 
-  // A limits or calibration save must not revert gains that were applied
-  // live but not persisted yet. Only an explicit gain patch replaces them.
-  const bool patchGains = !json["kp"].isNull() || !json["ki"].isNull() ||
-                          !json["kd"].isNull();
-  const core::PidGains live =
-      stateProvider_ ? stateProvider_().gains : stored.gains;
-  core::Settings applied = core::withLiveGains(stored, live, patchGains);
+  // Gains change only through POST /api/pid, so a config write must not
+  // revert gains that were applied live but not persisted yet.
+  core::Settings applied = stored;
+  if (stateProvider_) applied.gains = stateProvider_().gains;
 
   core::Command command;
   command.type = core::Command::Type::ApplySettings;

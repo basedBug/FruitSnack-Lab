@@ -31,8 +31,9 @@ export interface PidState {
 export interface SensorState {
   status: string;
   valid: boolean;
+  temperatureRaw: number | null;
   adcMv: number | null;
-  adcRaw: number;
+  adcCounts: number;
   resistance: number | null;
 }
 
@@ -54,9 +55,7 @@ export interface State {
   fault: Fault;
   setpoint: number | null;
   temperature: number | null;
-  temperatureRaw: number | null;
   output: number | null;
-  duty: number | null;
   heaterOn: boolean;
   pwmReady: boolean;
   maxTemperature: number | null;
@@ -106,7 +105,6 @@ export interface Sample {
   temp: number;
   sp: number;
   out: number;
-  duty: number;
 }
 
 export interface LogEntry {
