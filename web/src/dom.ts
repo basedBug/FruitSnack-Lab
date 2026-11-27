@@ -67,3 +67,14 @@ export function setIfNotFocused(input: HTMLInputElement, value: string): void {
   if (document.activeElement === input) return;
   input.value = value;
 }
+
+export function debounce<T>(delayMs: number, run: (value: T) => void): (value: T) => void {
+  let timer: number | null = null;
+  return (value: T) => {
+    if (timer !== null) window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      timer = null;
+      run(value);
+    }, delayMs);
+  };
+}

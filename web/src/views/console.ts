@@ -1,14 +1,8 @@
-import { api, ApiError } from '../api';
+import { api, errorText } from '../api';
 import { toast } from '../components/toast';
 import { clock, need } from '../dom';
 import { store } from '../store';
 import type { Connection, LogEntry } from '../types';
-
-function errorText(error: unknown): string {
-  if (error instanceof ApiError) return error.serverError ?? error.message;
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
 
 function setStatus(element: HTMLElement, state: Connection): void {
   element.dataset.state = state;

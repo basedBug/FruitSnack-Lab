@@ -1,14 +1,8 @@
-import { api, ApiError } from '../api';
+import { api, errorText } from '../api';
 import { toast } from '../components/toast';
 import { duration, need, num, parseNumber, setIfNotFocused } from '../dom';
 import { store } from '../store';
 import type { Config, Info, State } from '../types';
-
-function errorText(error: unknown): string {
-  if (error instanceof ApiError) return error.serverError ?? error.message;
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
 
 function isGain(value: number | null | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value);

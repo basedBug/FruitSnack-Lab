@@ -1,9 +1,10 @@
-import { api, ApiError } from '../api';
+import { api, errorText } from '../api';
 import { ChartView } from '../components/chart';
 import { ThermalRail } from '../components/thermal-rail';
 import { toast } from '../components/toast';
 import {
   clamp,
+  debounce,
   duration,
   finite,
   maybe,
@@ -16,12 +17,6 @@ import {
 } from '../dom';
 import { store } from '../store';
 import type { Connection, Mode, State } from '../types';
-
-function errorText(error: unknown): string {
-  if (error instanceof ApiError) return error.serverError ?? error.message;
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
 
 function faultText(fault: string): { title: string; body: string } {
   switch (fault) {
@@ -85,8 +80,12 @@ export class DashboardView {
   private readonly chart = new ChartView();
   private state: State | null = null;
   private connection: Connection = 'offline';
-  private setpointTimer: number | null = null;
-  private manualTimer: number | null = null;
+  private readonly queueSetpoint = debounce(200, (value: number) => {
+    void this.sendSetpoint(value);
+  });
+  private readonly queueManual = debounce(200, (value: number) => {
+    void this.sendManual(value);
+  });
 
   private readonly heroPanel = need<HTMLElement>('hero-panel');
   private readonly stateChip = need<HTMLElement>('state-chip');
@@ -203,22 +202,6 @@ export class DashboardView {
         this.chart.setWindow(seconds);
       });
     });
-  }
-
-  private queueSetpoint(value: number): void {
-    if (this.setpointTimer !== null) window.clearTimeout(this.setpointTimer);
-    this.setpointTimer = window.setTimeout(() => {
-      this.setpointTimer = null;
-      void this.sendSetpoint(value);
-    }, 200);
-  }
-
-  private queueManual(value: number): void {
-    if (this.manualTimer !== null) window.clearTimeout(this.manualTimer);
-    this.manualTimer = window.setTimeout(() => {
-      this.manualTimer = null;
-      void this.sendManual(value);
-    }, 200);
   }
 
   private stepSetpoint(delta: number): void {

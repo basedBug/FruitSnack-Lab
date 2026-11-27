@@ -12,6 +12,12 @@ export class ApiError extends Error {
   }
 }
 
+export function errorText(error: unknown): string {
+  if (error instanceof ApiError) return error.serverError ?? error.message;
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
