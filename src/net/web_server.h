@@ -52,6 +52,9 @@ class WebServer {
   bool enqueue(const Command &command);
   void sendJson(AsyncWebServerRequest *request, int status, JsonDocument &doc);
   void sendError(AsyncWebServerRequest *request, int status, const String &message);
+  void sendCommandReply(AsyncWebServerRequest *request,
+                        const CommandReply &reply, int failStatus,
+                        const char *successText = nullptr);
   void sendDashboardMissing(AsyncWebServerRequest *request);
   void pushEvents(uint32_t nowMs);
 

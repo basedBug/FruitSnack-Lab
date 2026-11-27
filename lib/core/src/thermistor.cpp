@@ -2,15 +2,13 @@
 
 #include <cmath>
 
+#include "core/math.h"
+
 namespace core {
 namespace {
 
 constexpr size_t kMaxSamples = 8;
 constexpr float kKelvinOffset = 273.15f;
-
-float clampf(float value, float low, float high) {
-  return value < low ? low : (value > high ? high : value);
-}
 
 float median(float *values, size_t count) {
   for (size_t i = 1; i < count; ++i) {

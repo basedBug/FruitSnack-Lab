@@ -1,24 +1,10 @@
 #include <cmath>
-#include <cstring>
 
 #include "core/settings.h"
+#include "core/text.h"
 
 namespace core {
 namespace {
-
-void copyText(char *dst, size_t capacity, const char *src) {
-  if (capacity == 0) return;
-  if (src == nullptr) {
-    dst[0] = '\0';
-    return;
-  }
-  size_t n = 0;
-  while (src[n] != '\0' && n + 1 < capacity) {
-    dst[n] = src[n];
-    ++n;
-  }
-  dst[n] = '\0';
-}
 
 float sanitizeGain(float value) {
   if (!std::isfinite(value) || value < 0.0f) return 0.0f;
@@ -106,6 +92,12 @@ bool sanitizeSettings(Settings &settings) {
   settings.gains.ki = sanitizeGain(settings.gains.ki);
   settings.gains.kd = sanitizeGain(settings.gains.kd);
   return true;
+}
+
+Settings withLiveGains(Settings patched, const PidGains &live,
+                       bool gainsInPatch) {
+  if (!gainsInPatch) patched.gains = live;
+  return patched;
 }
 
 }  // namespace core

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <stdarg.h>
 #include <stdint.h>
 
 #include "app/config.h"
@@ -38,6 +39,7 @@ class Logger {
   size_t recentSince(uint32_t sinceSeq, LogLine *out, size_t max) const;
 
  private:
+  void vlog(LogLevel level, const char *fmt, va_list args);
   void writeRecord(LogLevel level, const char *text);
 
   Stream *usb_ = nullptr;

@@ -3,23 +3,11 @@
 #include <cstring>
 
 #include "app/config.h"
+#include "core/text.h"
 #include "net/api.h"
 #include "platform/logger.h"
 
 App gApp;
-
-namespace {
-
-void copyText(char *dst, size_t capacity, const char *src) {
-  if (capacity == 0) return;
-  if (src == nullptr) {
-    dst[0] = '\0';
-    return;
-  }
-  strlcpy(dst, src, capacity);
-}
-
-}  // namespace
 
 void App::begin() {
   Serial.begin(UART_BAUD);
@@ -214,14 +202,15 @@ core::State App::snapshot() {
 
 void App::applyCompileTimeDefaults(core::Settings &settings) {
   if (strlen(WIFI_SSID) > 0 && settings.wifiSsid[0] == '\0') {
-    copyText(settings.wifiSsid, sizeof(settings.wifiSsid), WIFI_SSID);
+    core::copyText(settings.wifiSsid, sizeof(settings.wifiSsid), WIFI_SSID);
   }
   if (strlen(WIFI_PASSWORD) > 0 && settings.wifiPassword[0] == '\0') {
-    copyText(settings.wifiPassword, sizeof(settings.wifiPassword), WIFI_PASSWORD);
+    core::copyText(settings.wifiPassword, sizeof(settings.wifiPassword),
+                   WIFI_PASSWORD);
   }
   if (strlen(MDNS_HOSTNAME) > 0 &&
       (settings.hostname[0] == '\0' || strcmp(settings.hostname, "fruitsnack") == 0)) {
-    copyText(settings.hostname, sizeof(settings.hostname), MDNS_HOSTNAME);
+    core::copyText(settings.hostname, sizeof(settings.hostname), MDNS_HOSTNAME);
   }
 }
 

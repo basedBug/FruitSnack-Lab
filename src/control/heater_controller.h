@@ -49,6 +49,7 @@ class HeaterController {
 
  private:
   void applySettings(const core::Settings &settings);
+  void stopHeater();
   void pushTelemetry(uint32_t nowMs);
   void updatePhase(float temperatureC, float outputPct);
 

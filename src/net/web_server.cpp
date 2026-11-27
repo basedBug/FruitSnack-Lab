@@ -7,6 +7,7 @@
 #include <cstring>
 #include <new>
 
+#include "core/settings.h"
 #include "platform/logger.h"
 
 namespace {
@@ -60,43 +61,44 @@ void WebServer::begin(SettingsStore &settings, WifiService &wifi, Logger &logger
 
   server_.addHandler(&events_);
 
-  server_.on("/api/state", HTTP_GET,
-             [this](AsyncWebServerRequest *request) { handleState(request); });
-  server_.on("/api/config", HTTP_GET,
-             [this](AsyncWebServerRequest *request) { handleConfigGet(request); });
-  server_.on("/api/telemetry", HTTP_GET,
-             [this](AsyncWebServerRequest *request) { handleTelemetry(request); });
-  server_.on("/api/logs", HTTP_GET,
-             [this](AsyncWebServerRequest *request) { handleLogs(request); });
-  server_.on("/api/info", HTTP_GET,
-             [this](AsyncWebServerRequest *request) { handleInfo(request); });
-  server_.on("/api/reboot", HTTP_POST,
-             [this](AsyncWebServerRequest *request) { handleReboot(request); });
+  struct Route {
+    const char *path;
+    WebRequestMethodComposite method;
+    void (WebServer::*handler)(AsyncWebServerRequest *);
+  };
+  const Route routes[] = {
+      {"/api/state", HTTP_GET, &WebServer::handleState},
+      {"/api/config", HTTP_GET, &WebServer::handleConfigGet},
+      {"/api/telemetry", HTTP_GET, &WebServer::handleTelemetry},
+      {"/api/logs", HTTP_GET, &WebServer::handleLogs},
+      {"/api/info", HTTP_GET, &WebServer::handleInfo},
+      {"/api/reboot", HTTP_POST, &WebServer::handleReboot},
+  };
+  for (const Route &route : routes) {
+    server_.on(route.path, route.method,
+               [this, route](AsyncWebServerRequest *request) {
+                 (this->*(route.handler))(request);
+               });
+  }
 
-  server_.on("/api/config", HTTP_POST,
-             [this](AsyncWebServerRequest *request, JsonVariant &json) {
-               handleConfigPost(request, json);
-             });
-  server_.on("/api/setpoint", HTTP_POST,
-             [this](AsyncWebServerRequest *request, JsonVariant &json) {
-               handleSetpoint(request, json);
-             });
-  server_.on("/api/mode", HTTP_POST,
-             [this](AsyncWebServerRequest *request, JsonVariant &json) {
-               handleMode(request, json);
-             });
-  server_.on("/api/manual", HTTP_POST,
-             [this](AsyncWebServerRequest *request, JsonVariant &json) {
-               handleManual(request, json);
-             });
-  server_.on("/api/pid", HTTP_POST,
-             [this](AsyncWebServerRequest *request, JsonVariant &json) {
-               handlePid(request, json);
-             });
-  server_.on("/api/console", HTTP_POST,
-             [this](AsyncWebServerRequest *request, JsonVariant &json) {
-               handleConsole(request, json);
-             });
+  struct JsonRoute {
+    const char *path;
+    void (WebServer::*handler)(AsyncWebServerRequest *, JsonVariant &);
+  };
+  const JsonRoute jsonRoutes[] = {
+      {"/api/config", &WebServer::handleConfigPost},
+      {"/api/setpoint", &WebServer::handleSetpoint},
+      {"/api/mode", &WebServer::handleMode},
+      {"/api/manual", &WebServer::handleManual},
+      {"/api/pid", &WebServer::handlePid},
+      {"/api/console", &WebServer::handleConsole},
+  };
+  for (const JsonRoute &route : jsonRoutes) {
+    server_.on(route.path, HTTP_POST,
+               [this, route](AsyncWebServerRequest *request, JsonVariant &json) {
+                 (this->*(route.handler))(request, json);
+               });
+  }
 
   if (mounted_) {
     server_.serveStatic("/", LittleFS, "/")
@@ -179,6 +181,19 @@ void WebServer::sendError(AsyncWebServerRequest *request, int status,
   sendJson(request, status, doc);
 }
 
+void WebServer::sendCommandReply(AsyncWebServerRequest *request,
+                                 const CommandReply &reply, int failStatus,
+                                 const char *successText) {
+  if (!reply.ok) {
+    sendError(request, failStatus, reply.text);
+    return;
+  }
+  JsonDocument doc;
+  doc["ok"] = true;
+  doc["text"] = successText != nullptr ? successText : reply.text.c_str();
+  sendJson(request, 200, doc);
+}
+
 void WebServer::handleState(AsyncWebServerRequest *request) {
   JsonDocument doc;
   api::stateToJson(doc, stateProvider_());
@@ -204,8 +219,9 @@ void WebServer::handleConfigPost(AsyncWebServerRequest *request,
   // live but not persisted yet. Only an explicit gain patch replaces them.
   const bool patchGains = !json["kp"].isNull() || !json["ki"].isNull() ||
                           !json["kd"].isNull();
-  core::Settings applied = stored;
-  if (!patchGains && stateProvider_) applied.gains = stateProvider_().gains;
+  const core::PidGains live =
+      stateProvider_ ? stateProvider_().gains : stored.gains;
+  core::Settings applied = core::withLiveGains(stored, live, patchGains);
 
   Command command;
   command.type = Command::Type::ApplySettings;
@@ -315,15 +331,7 @@ void WebServer::handleSetpoint(AsyncWebServerRequest *request, JsonVariant &json
     return;
   }
   const float value = json["value"].as<float>();
-  const CommandReply reply = commandHandler_("set " + String(value, 2));
-  if (!reply.ok) {
-    sendError(request, 400, reply.text);
-    return;
-  }
-  JsonDocument doc;
-  doc["ok"] = true;
-  doc["text"] = reply.text;
-  sendJson(request, 200, doc);
+  sendCommandReply(request, commandHandler_("set " + String(value, 2)), 400);
 }
 
 void WebServer::handleMode(AsyncWebServerRequest *request, JsonVariant &json) {
@@ -332,15 +340,7 @@ void WebServer::handleMode(AsyncWebServerRequest *request, JsonVariant &json) {
     sendError(request, 400, "missing mode");
     return;
   }
-  const CommandReply reply = commandHandler_("mode " + mode);
-  if (!reply.ok) {
-    sendError(request, 400, reply.text);
-    return;
-  }
-  JsonDocument doc;
-  doc["ok"] = true;
-  doc["text"] = reply.text;
-  sendJson(request, 200, doc);
+  sendCommandReply(request, commandHandler_("mode " + mode), 400);
 }
 
 void WebServer::handleManual(AsyncWebServerRequest *request, JsonVariant &json) {
@@ -349,15 +349,7 @@ void WebServer::handleManual(AsyncWebServerRequest *request, JsonVariant &json) 
     return;
   }
   const float duty = json["duty"].as<float>();
-  const CommandReply reply = commandHandler_("manual " + String(duty, 2));
-  if (!reply.ok) {
-    sendError(request, 400, reply.text);
-    return;
-  }
-  JsonDocument doc;
-  doc["ok"] = true;
-  doc["text"] = reply.text;
-  sendJson(request, 200, doc);
+  sendCommandReply(request, commandHandler_("manual " + String(duty, 2)), 400);
 }
 
 void WebServer::handlePid(AsyncWebServerRequest *request, JsonVariant &json) {
@@ -388,21 +380,12 @@ void WebServer::handlePid(AsyncWebServerRequest *request, JsonVariant &json) {
     }
   }
 
-  JsonDocument doc;
-  doc["ok"] = true;
-  doc["text"] = persist ? "pid gains saved" : reply.text;
-  sendJson(request, 200, doc);
+  sendCommandReply(request, reply, 400,
+                   persist ? "pid gains saved" : nullptr);
 }
 
 void WebServer::handleReboot(AsyncWebServerRequest *request) {
-  const CommandReply reply = commandHandler_("reboot");
-  if (!reply.ok) {
-    sendError(request, 500, reply.text);
-    return;
-  }
-  JsonDocument doc;
-  doc["ok"] = true;
-  sendJson(request, 200, doc);
+  sendCommandReply(request, commandHandler_("reboot"), 500);
 }
 
 void WebServer::handleNotFound(AsyncWebServerRequest *request) {

@@ -56,45 +56,40 @@ void Logger::setUartEnabled(bool enabled) {
 }
 
 void Logger::log(LogLevel level, const char *fmt, ...) {
-  if (fmt == nullptr) return;
-
-  char text[LOG_LINE_LENGTH];
   va_list args;
   va_start(args, fmt);
-  vsnprintf(text, sizeof(text), fmt, args);
+  vlog(level, fmt, args);
   va_end(args);
-  text[sizeof(text) - 1] = '\0';
-  writeRecord(level, text);
 }
 
 void Logger::info(const char *fmt, ...) {
   va_list args;
   va_start(args, fmt);
-  char text[LOG_LINE_LENGTH];
-  vsnprintf(text, sizeof(text), fmt, args);
+  vlog(LogLevel::Info, fmt, args);
   va_end(args);
-  text[sizeof(text) - 1] = '\0';
-  writeRecord(LogLevel::Info, text);
 }
 
 void Logger::warn(const char *fmt, ...) {
   va_list args;
   va_start(args, fmt);
-  char text[LOG_LINE_LENGTH];
-  vsnprintf(text, sizeof(text), fmt, args);
+  vlog(LogLevel::Warn, fmt, args);
   va_end(args);
-  text[sizeof(text) - 1] = '\0';
-  writeRecord(LogLevel::Warn, text);
 }
 
 void Logger::error(const char *fmt, ...) {
   va_list args;
   va_start(args, fmt);
+  vlog(LogLevel::Error, fmt, args);
+  va_end(args);
+}
+
+void Logger::vlog(LogLevel level, const char *fmt, va_list args) {
+  if (fmt == nullptr) return;
+
   char text[LOG_LINE_LENGTH];
   vsnprintf(text, sizeof(text), fmt, args);
-  va_end(args);
   text[sizeof(text) - 1] = '\0';
-  writeRecord(LogLevel::Error, text);
+  writeRecord(level, text);
 }
 
 void Logger::writeRecord(LogLevel level, const char *text) {

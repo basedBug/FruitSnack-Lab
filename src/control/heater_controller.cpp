@@ -2,13 +2,10 @@
 
 #include <cmath>
 
+#include "core/math.h"
 #include "platform/logger.h"
 
 namespace {
-
-float clampf(float value, float low, float high) {
-  return value < low ? low : (value > high ? high : value);
-}
 
 core::NtcConfig ntcConfigFromSettings(const core::Settings &settings) {
   core::NtcConfig config;
@@ -61,9 +58,10 @@ void HeaterController::applySettings(const core::Settings &settings) {
   core::Settings clean = settings;
   core::sanitizeSettings(clean);
   settings_ = clean;
-  setpointC_ = clampf(settings_.setpointC, core::kMinSetpointC, settings_.maxTemperatureC);
+  setpointC_ = core::clampf(settings_.setpointC, core::kMinSetpointC,
+                            settings_.maxTemperatureC);
   settings_.setpointC = setpointC_;
-  manualDutyPct_ = clampf(manualDutyPct_, 0.0f, 100.0f);
+  manualDutyPct_ = core::clampf(manualDutyPct_, 0.0f, 100.0f);
 
   thermistor_.setConfig(ntcConfigFromSettings(settings_));
   pid_.configure(settings_.gains);
@@ -99,13 +97,15 @@ void HeaterController::handle(const Command &command) {
       break;
     }
     case Command::Type::SetSetpoint:
-      setpointC_ = clampf(std::isfinite(command.value) ? command.value : 0.0f,
-                          core::kMinSetpointC, settings_.maxTemperatureC);
+      setpointC_ =
+          core::clampf(std::isfinite(command.value) ? command.value : 0.0f,
+                       core::kMinSetpointC, settings_.maxTemperatureC);
       settings_.setpointC = setpointC_;
       break;
 
     case Command::Type::SetManualDuty:
-      manualDutyPct_ = clampf(std::isfinite(command.value) ? command.value : 0.0f, 0.0f, 100.0f);
+      manualDutyPct_ = core::clampf(
+          std::isfinite(command.value) ? command.value : 0.0f, 0.0f, 100.0f);
       break;
 
     case Command::Type::SetGains:
@@ -150,28 +150,22 @@ void HeaterController::update(uint32_t nowMs) {
   }
 
   if (fault_ != core::FaultReason::None) {
-    heater_.off();
-    outputPct_ = 0.0f;
-    pid_.reset();
-    pid_.setAutomatic(false);
+    stopHeater();
     phase_ = core::Phase::Fault;
   } else if (mode_ == core::Mode::Off) {
-    heater_.off();
-    outputPct_ = 0.0f;
-    pid_.reset();
-    pid_.setAutomatic(false);
+    stopHeater();
     phase_ = core::Phase::Off;
   } else if (mode_ == core::Mode::Pid) {
     pid_.setAutomatic(true);
     outputPct_ = pid_.compute(setpointC_, reading_.temperatureC);
-    outputPct_ = clampf(std::isfinite(outputPct_) ? outputPct_ : 0.0f, 0.0f,
-                        settings_.outputLimitPct);
+    outputPct_ = core::clampf(std::isfinite(outputPct_) ? outputPct_ : 0.0f,
+                              0.0f, settings_.outputLimitPct);
     heater_.setDutyPercent(outputPct_);
     updatePhase(reading_.temperatureC, outputPct_);
   } else {
     pid_.setAutomatic(false);
     pid_.reset();
-    outputPct_ = clampf(manualDutyPct_, 0.0f, 100.0f);
+    outputPct_ = core::clampf(manualDutyPct_, 0.0f, 100.0f);
     heater_.setDutyPercent(outputPct_);
     updatePhase(reading_.temperatureC, outputPct_);
   }
@@ -189,6 +183,13 @@ void HeaterController::update(uint32_t nowMs) {
     hzCount_ = 0;
     hzWindowMs_ = nowMs;
   }
+}
+
+void HeaterController::stopHeater() {
+  heater_.off();
+  outputPct_ = 0.0f;
+  pid_.reset();
+  pid_.setAutomatic(false);
 }
 
 void HeaterController::updatePhase(float temperatureC, float outputPct) {

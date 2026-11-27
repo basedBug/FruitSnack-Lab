@@ -4,10 +4,12 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <utility>
 
 #include "app/config.h"
+#include "core/math.h"
+#include "core/settings.h"
+#include "core/text.h"
 
 namespace {
 
@@ -64,17 +66,11 @@ bool parseFloat(const String &text, float &out) {
   return true;
 }
 
-float clampf(float value, float low, float high) {
-  return value < low ? low : (value > high ? high : value);
-}
-
-void copyText(char *dst, size_t capacity, const char *src) {
-  if (capacity == 0) return;
-  if (src == nullptr) {
-    dst[0] = '\0';
-    return;
-  }
-  strlcpy(dst, src, capacity);
+CommandReply fail(const String &text) {
+  CommandReply reply;
+  reply.ok = false;
+  reply.text = text;
+  return reply;
 }
 
 }  // namespace
@@ -127,9 +123,7 @@ CommandReply CommandRouter::execute(const String &line) {
     }
   }
 
-  reply.ok = false;
-  reply.text = "unknown command; try 'help'";
-  return reply;
+  return fail("unknown command; try 'help'");
 }
 
 bool CommandRouter::enqueue(const Command &command) {
@@ -166,28 +160,16 @@ CommandReply CommandRouter::cmdStatus(const String *, int) {
 
 CommandReply CommandRouter::cmdSet(const String *args, int count) {
   CommandReply reply;
-  if (count < 2) {
-    reply.ok = false;
-    reply.text = "usage: set <celsius>";
-    return reply;
-  }
+  if (count < 2) return fail("usage: set <celsius>");
   float value = 0.0f;
-  if (!parseFloat(args[1], value)) {
-    reply.ok = false;
-    reply.text = "invalid temperature";
-    return reply;
-  }
+  if (!parseFloat(args[1], value)) return fail("invalid temperature");
   const core::State state = stateProvider_();
-  value = clampf(value, core::kMinSetpointC, state.maxTemperatureC);
+  value = core::clampf(value, core::kMinSetpointC, state.maxTemperatureC);
 
   Command command;
   command.type = Command::Type::SetSetpoint;
   command.value = value;
-  if (!enqueue(command)) {
-    reply.ok = false;
-    reply.text = "command queue full";
-    return reply;
-  }
+  if (!enqueue(command)) return fail("command queue full");
 
   core::Settings settings = settings_->current();
   settings.setpointC = value;
@@ -198,66 +180,38 @@ CommandReply CommandRouter::cmdSet(const String *args, int count) {
 
 CommandReply CommandRouter::cmdMode(const String *args, int count) {
   CommandReply reply;
-  if (count < 2) {
-    reply.ok = false;
-    reply.text = "usage: mode off|pid|manual";
-    return reply;
-  }
+  if (count < 2) return fail("usage: mode off|pid|manual");
   String name = args[1];
   name.toLowerCase();
   core::Mode mode = core::Mode::Off;
-  if (!core::modeFromName(name.c_str(), mode)) {
-    reply.ok = false;
-    reply.text = "unknown mode";
-    return reply;
-  }
+  if (!core::modeFromName(name.c_str(), mode)) return fail("unknown mode");
   const core::State state = stateProvider_();
   if (mode != core::Mode::Off && state.fault != core::FaultReason::None) {
-    reply.ok = false;
-    reply.text = String("mode refused: ") + core::faultName(state.fault);
-    return reply;
+    return fail(String("mode refused: ") + core::faultName(state.fault));
   }
   if (mode != core::Mode::Off && !state.pwmReady) {
-    reply.ok = false;
-    reply.text = "mode refused: pwm output is not ready";
-    return reply;
+    return fail("mode refused: pwm output is not ready");
   }
 
   Command command;
   command.type = Command::Type::SetMode;
   command.mode = mode;
-  if (!enqueue(command)) {
-    reply.ok = false;
-    reply.text = "command queue full";
-    return reply;
-  }
+  if (!enqueue(command)) return fail("command queue full");
   reply.text = String("mode = ") + core::modeName(mode);
   return reply;
 }
 
 CommandReply CommandRouter::cmdManual(const String *args, int count) {
   CommandReply reply;
-  if (count < 2) {
-    reply.ok = false;
-    reply.text = "usage: manual <0..100>";
-    return reply;
-  }
+  if (count < 2) return fail("usage: manual <0..100>");
   float value = 0.0f;
-  if (!parseFloat(args[1], value)) {
-    reply.ok = false;
-    reply.text = "invalid duty";
-    return reply;
-  }
-  value = clampf(value, 0.0f, 100.0f);
+  if (!parseFloat(args[1], value)) return fail("invalid duty");
+  value = core::clampf(value, 0.0f, 100.0f);
 
   Command command;
   command.type = Command::Type::SetManualDuty;
   command.value = value;
-  if (!enqueue(command)) {
-    reply.ok = false;
-    reply.text = "command queue full";
-    return reply;
-  }
+  if (!enqueue(command)) return fail("command queue full");
   reply.text = "manual duty = " + String(value, 1) + " %";
   return reply;
 }
@@ -271,19 +225,13 @@ CommandReply CommandRouter::cmdPid(const String *args, int count) {
                  String(settings.gains.kd, 4);
     return reply;
   }
-  if (count < 4) {
-    reply.ok = false;
-    reply.text = "usage: pid <kp> <ki> <kd>";
-    return reply;
-  }
+  if (count < 4) return fail("usage: pid <kp> <ki> <kd>");
   float kp = 0.0f;
   float ki = 0.0f;
   float kd = 0.0f;
   if (!parseFloat(args[1], kp) || !parseFloat(args[2], ki) ||
       !parseFloat(args[3], kd) || kp < 0.0f || ki < 0.0f || kd < 0.0f) {
-    reply.ok = false;
-    reply.text = "invalid gains";
-    return reply;
+    return fail("invalid gains");
   }
 
   settings.gains.kp = kp;
@@ -294,11 +242,7 @@ CommandReply CommandRouter::cmdPid(const String *args, int count) {
   Command command;
   command.type = Command::Type::SetGains;
   command.gains = settings.gains;
-  if (!enqueue(command)) {
-    reply.ok = false;
-    reply.text = "command queue full";
-    return reply;
-  }
+  if (!enqueue(command)) return fail("command queue full");
   reply.text = "pid gains applied (not saved)";
   return reply;
 }
@@ -319,9 +263,7 @@ CommandReply CommandRouter::cmdConfig(const String *args, int count) {
     return reply;
   }
   if (count < 4 || args[1] != "set") {
-    reply.ok = false;
-    reply.text = "usage: config set <key> <value>";
-    return reply;
+    return fail("usage: config set <key> <value>");
   }
 
   String key = args[2];
@@ -329,14 +271,10 @@ CommandReply CommandRouter::cmdConfig(const String *args, int count) {
   const String value = args[3];
 
   if (key == "hostname") {
-    copyText(settings.hostname, sizeof(settings.hostname), value.c_str());
+    core::copyText(settings.hostname, sizeof(settings.hostname), value.c_str());
   } else {
     float numeric = 0.0f;
-    if (!parseFloat(value, numeric)) {
-      reply.ok = false;
-      reply.text = "invalid number";
-      return reply;
-    }
+    if (!parseFloat(value, numeric)) return fail("invalid number");
     if (key == "setpoint") settings.setpointC = numeric;
     else if (key == "max") settings.maxTemperatureC = numeric;
     else if (key == "limit") settings.outputLimitPct = numeric;
@@ -346,9 +284,7 @@ CommandReply CommandRouter::cmdConfig(const String *args, int count) {
     else if (key == "ki") settings.gains.ki = numeric;
     else if (key == "kd") settings.gains.kd = numeric;
     else {
-      reply.ok = false;
-      reply.text = "unknown config key";
-      return reply;
+      return fail("unknown config key");
     }
   }
 
@@ -357,17 +293,14 @@ CommandReply CommandRouter::cmdConfig(const String *args, int count) {
   // Keep live gains when this change is unrelated to tuning. They are only
   // persisted through an explicit gains save or the `save` command.
   const bool gainKey = key == "kp" || key == "ki" || key == "kd";
-  core::Settings applied = settings;
-  if (!gainKey && stateProvider_) applied.gains = stateProvider_().gains;
+  const core::PidGains live =
+      stateProvider_ ? stateProvider_().gains : settings.gains;
+  core::Settings applied = core::withLiveGains(settings, live, gainKey);
 
   Command command;
   command.type = Command::Type::ApplySettings;
   command.settings = applied;
-  if (!enqueue(command)) {
-    reply.ok = false;
-    reply.text = "command queue full";
-    return reply;
-  }
+  if (!enqueue(command)) return fail("command queue full");
   settings_->update(settings);
   reply.text = "config updated";
   return reply;
@@ -413,11 +346,7 @@ CommandReply CommandRouter::cmdClear(const String *, int) {
   CommandReply reply;
   Command command;
   command.type = Command::Type::ClearTelemetry;
-  if (!enqueue(command)) {
-    reply.ok = false;
-    reply.text = "command queue full";
-    return reply;
-  }
+  if (!enqueue(command)) return fail("command queue full");
   reply.text = "telemetry cleared";
   return reply;
 }
@@ -446,15 +375,12 @@ CommandReply CommandRouter::cmdWifi(const String *args, int count) {
     return reply;
   }
   if (args[1] == "set") {
-    if (count < 3) {
-      reply.ok = false;
-      reply.text = "usage: wifi set <ssid> [password]";
-      return reply;
-    }
+    if (count < 3) return fail("usage: wifi set <ssid> [password]");
     core::Settings settings = settings_->current();
-    copyText(settings.wifiSsid, sizeof(settings.wifiSsid), args[2].c_str());
-    copyText(settings.wifiPassword, sizeof(settings.wifiPassword),
-             count >= 4 ? args[3].c_str() : "");
+    core::copyText(settings.wifiSsid, sizeof(settings.wifiSsid),
+                   args[2].c_str());
+    core::copyText(settings.wifiPassword, sizeof(settings.wifiPassword),
+                   count >= 4 ? args[3].c_str() : "");
     settings_->update(settings);
     reply.text = "wifi credentials updated";
     return reply;
@@ -472,9 +398,7 @@ CommandReply CommandRouter::cmdWifi(const String *args, int count) {
     reply.text = "wifi reconnect requested";
     return reply;
   }
-  reply.ok = false;
-  reply.text = "usage: wifi status|set|clear|reconnect";
-  return reply;
+  return fail("usage: wifi status|set|clear|reconnect");
 }
 
 CommandReply CommandRouter::cmdInfo(const String *, int) {

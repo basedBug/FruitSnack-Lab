@@ -1,10 +1,10 @@
 #include "net/api.h"
 
 #include <cmath>
-#include <cstring>
 
 #include "app/config.h"
 #include "core/settings.h"
+#include "core/text.h"
 
 namespace api {
 namespace {
@@ -15,15 +15,6 @@ void setFinite(JsonObject &object, const char *key, float value) {
   } else {
     object[key] = nullptr;
   }
-}
-
-void copyText(char *dst, size_t capacity, const char *src) {
-  if (capacity == 0) return;
-  if (src == nullptr) {
-    dst[0] = '\0';
-    return;
-  }
-  strlcpy(dst, src, capacity);
 }
 
 bool readFloat(JsonVariantConst value, float &out) {
@@ -46,8 +37,10 @@ void fillDiagnostics(core::State &state, const WifiService &wifi) {
   }
   state.wifiState = wifi.state();
   state.wifiRssi = wifi.rssi();
-  copyText(state.ipAddress, sizeof(state.ipAddress), wifi.ipAddress().c_str());
-  copyText(state.hostname, sizeof(state.hostname), wifi.hostname().c_str());
+  core::copyText(state.ipAddress, sizeof(state.ipAddress),
+                 wifi.ipAddress().c_str());
+  core::copyText(state.hostname, sizeof(state.hostname),
+                 wifi.hostname().c_str());
 }
 
 void stateToJson(JsonDocument &doc, const core::State &state) {
@@ -133,14 +126,16 @@ bool applyJsonToSettings(JsonVariantConst json, core::Settings &settings,
 
   JsonObjectConst object = json.as<JsonObjectConst>();
   if (object["hostname"].is<const char *>()) {
-    copyText(settings.hostname, sizeof(settings.hostname), object["hostname"]);
+    core::copyText(settings.hostname, sizeof(settings.hostname),
+                   object["hostname"]);
   }
   if (object["wifiSsid"].is<const char *>()) {
-    copyText(settings.wifiSsid, sizeof(settings.wifiSsid), object["wifiSsid"]);
+    core::copyText(settings.wifiSsid, sizeof(settings.wifiSsid),
+                   object["wifiSsid"]);
   }
   if (object["wifiPassword"].is<const char *>()) {
-    copyText(settings.wifiPassword, sizeof(settings.wifiPassword),
-             object["wifiPassword"]);
+    core::copyText(settings.wifiPassword, sizeof(settings.wifiPassword),
+                   object["wifiPassword"]);
   }
 
   struct FloatField {
