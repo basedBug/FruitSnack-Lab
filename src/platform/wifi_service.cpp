@@ -3,7 +3,7 @@
 #include <ESPmDNS.h>
 #include <WiFi.h>
 
-#include "app/config.h"
+#include "config/config.h"
 #include "platform/logger.h"
 
 WifiService::WifiService() {

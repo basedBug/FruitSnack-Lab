@@ -6,7 +6,7 @@
 #include <cstdlib>
 #include <utility>
 
-#include "app/config.h"
+#include "config/config.h"
 #include "core/command.h"
 #include "core/math.h"
 #include "core/settings.h"

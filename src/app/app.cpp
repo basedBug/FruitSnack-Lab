@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-#include "app/config.h"
+#include "config/config.h"
 #include "core/text.h"
 #include "net/api.h"
 #include "platform/logger.h"

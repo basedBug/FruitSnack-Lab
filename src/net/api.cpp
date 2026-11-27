@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-#include "app/config.h"
+#include "config/config.h"
 #include "core/settings.h"
 #include "core/text.h"
 

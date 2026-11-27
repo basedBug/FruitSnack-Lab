@@ -224,7 +224,7 @@ def main() -> int:
             print(f"FAIL: {label}{location} {finding.kind}")
         print(f"FAIL: {len(findings)} potential credential finding(s)")
         print(
-            "Move local values to src/app/secrets.h (git-ignored) and rotate "
+            "Move local values to config/secrets.h (git-ignored) and rotate "
             "anything that was already pushed."
         )
         return 1

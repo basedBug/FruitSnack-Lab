@@ -21,7 +21,7 @@ Keep USB CDC enabled on both boards. With USB CDC disabled, `Serial` maps to UAR
 | USB CDC | native USB | logs, flashing |
 | WS2812 | GPIO48 | onboard RGB LED on the DevKitC-1 |
 
-`PIN_NTC`, `PIN_HEATER_PWM` and `PIN_STATUS_LED` live in `src/app/config.h` and are compile-time overridable with `-D` build flags.
+`PIN_NTC`, `PIN_HEATER_PWM` and `PIN_STATUS_LED` live in `config/config.h` and are compile-time overridable with `-D` build flags.
 
 ## NTC divider
 

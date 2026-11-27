@@ -7,7 +7,7 @@
 #include <functional>
 
 #include "app/command_types.h"
-#include "app/config.h"
+#include "config/config.h"
 #include "core/command.h"
 #include "core/types.h"
 #include "net/api.h"

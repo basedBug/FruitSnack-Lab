@@ -1,7 +1,7 @@
 // Optional local first-boot credentials.
 //
-// Copy this file to src/app/secrets.h and uncomment the values you need.
-// src/app/secrets.h is git-ignored and must never be committed.
+// Copy this file to config/secrets.h and uncomment the values you need.
+// config/secrets.h is git-ignored and must never be committed.
 //
 // These values are only applied when the corresponding NVS setting is empty.
 // Settings saved from the dashboard or console always take precedence.

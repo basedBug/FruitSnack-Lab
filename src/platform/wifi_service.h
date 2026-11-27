@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 
-#include "app/config.h"
+#include "config/config.h"
 #include "core/types.h"
 
 class WifiService {

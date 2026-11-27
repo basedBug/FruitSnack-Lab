@@ -1,6 +1,6 @@
 #include "platform/settings_store.h"
 
-#include "app/config.h"
+#include "config/config.h"
 #include "platform/logger.h"
 
 SettingsStore::SettingsStore() {

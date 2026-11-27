@@ -66,10 +66,10 @@ Never put WiFi credentials in tracked files. The normal path is to provision the
 For first-boot defaults on a local device, copy the example header and fill it in:
 
 ```bash
-cp src/app/secrets.example.h src/app/secrets.h
+cp config/secrets.example.h config/secrets.h
 ```
 
-`src/app/secrets.h` is git-ignored. The values are used only when the corresponding NVS setting is empty, so saved settings always win. To fall back to the header after saving credentials, run `wifi clear` and reboot. Run a clean build after creating or editing the header:
+`config/secrets.h` is git-ignored. The values are used only when the corresponding NVS setting is empty, so saved settings always win. To fall back to the header after saving credentials, run `wifi clear` and reboot. Run a clean build after creating or editing the header:
 
 ```bash
 pio run -t clean
@@ -167,8 +167,9 @@ The UART telemetry tap is frozen for the existing MATLAB logger and Simulink ser
 ## Repository layout
 
 ```text
+config/         build-time configuration and the local credentials template
 lib/core/       pure C++17 control algorithms and contracts
-src/app/        composition root, command router, configuration
+src/app/        composition root and command router
 src/control/    QuickPID adapter and heater controller
 src/platform/   ADC, PWM, NVS, WiFi, status LED policy/driver, UART and logging
 src/net/        REST/SSE server and JSON serialization

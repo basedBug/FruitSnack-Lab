@@ -52,7 +52,7 @@ matlab/simulink/slprj/
 slprj/
 
 # Local credentials (never commit)
-/src/app/secrets.h
+/config/secrets.h
 /secrets.ini
 /.env
 /.env.*
