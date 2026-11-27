@@ -5,6 +5,7 @@
 #include <Arduino.h>
 #include <stdint.h>
 
+#include "core/command.h"
 #include "core/safety.h"
 #include "core/settings.h"
 #include "core/telemetry.h"
@@ -14,28 +15,11 @@
 #include "platform/heater_pwm.h"
 #include "control/pid_controller.h"
 
-struct Command {
-  enum class Type : uint8_t {
-    SetMode,
-    SetSetpoint,
-    SetManualDuty,
-    SetGains,
-    ApplySettings,
-    ClearTelemetry,
-  };
-
-  Type type = Type::SetMode;
-  core::Mode mode = core::Mode::Off;
-  float value = 0.0f;
-  core::PidGains gains{};
-  core::Settings settings{};
-};
-
 class HeaterController {
  public:
   void begin(const core::Settings &settings, uint8_t ntcPin, uint8_t heaterPin,
              uint32_t pwmFrequencyHz, uint8_t pwmBits);
-  void handle(const Command &command);
+  void handle(const core::Command &command);
   void update(uint32_t nowMs);
 
   core::State state(uint32_t nowMs);

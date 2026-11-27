@@ -70,9 +70,9 @@ void HeaterController::applySettings(const core::Settings &settings) {
   pid_.setAutomatic(false);
 }
 
-void HeaterController::handle(const Command &command) {
+void HeaterController::handle(const core::Command &command) {
   switch (command.type) {
-    case Command::Type::SetMode: {
+    case core::Command::Type::SetMode: {
       const core::Mode target = command.mode;
       if (target != core::Mode::Off) {
         if (!pwmReady_) {
@@ -96,19 +96,19 @@ void HeaterController::handle(const Command &command) {
       }
       break;
     }
-    case Command::Type::SetSetpoint:
+    case core::Command::Type::SetSetpoint:
       setpointC_ =
           core::clampf(std::isfinite(command.value) ? command.value : 0.0f,
                        core::kMinSetpointC, settings_.maxTemperatureC);
       settings_.setpointC = setpointC_;
       break;
 
-    case Command::Type::SetManualDuty:
+    case core::Command::Type::SetManualDuty:
       manualDutyPct_ = core::clampf(
           std::isfinite(command.value) ? command.value : 0.0f, 0.0f, 100.0f);
       break;
 
-    case Command::Type::SetGains:
+    case core::Command::Type::SetGains:
       settings_.gains = command.gains;
       core::sanitizeSettings(settings_);
       pid_.configure(settings_.gains);
@@ -116,11 +116,11 @@ void HeaterController::handle(const Command &command) {
       pid_.setAutomatic(false);
       break;
 
-    case Command::Type::ApplySettings:
+    case core::Command::Type::ApplySettings:
       applySettings(command.settings);
       break;
 
-    case Command::Type::ClearTelemetry:
+    case core::Command::Type::ClearTelemetry:
       clearTelemetry();
       break;
   }

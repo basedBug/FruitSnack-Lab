@@ -8,7 +8,7 @@
 
 #include "app/command_types.h"
 #include "app/config.h"
-#include "control/heater_controller.h"
+#include "core/command.h"
 #include "core/types.h"
 #include "net/api.h"
 #include "platform/logger.h"
@@ -20,7 +20,7 @@ class WebServer {
   using StateProvider = std::function<core::State()>;
   using SampleProvider = std::function<size_t(uint32_t, core::Sample *, size_t)>;
   using CommandHandler = std::function<CommandReply(const String &)>;
-  using CommandSink = std::function<bool(const Command &)>;
+  using CommandSink = std::function<bool(const core::Command &)>;
 
   WebServer();
   ~WebServer();
@@ -49,7 +49,7 @@ class WebServer {
   void handleReboot(AsyncWebServerRequest *request);
   void handleNotFound(AsyncWebServerRequest *request);
 
-  bool enqueue(const Command &command);
+  bool enqueue(const core::Command &command);
   void sendJson(AsyncWebServerRequest *request, int status, JsonDocument &doc);
   void sendError(AsyncWebServerRequest *request, int status, const String &message);
   void sendCommandReply(AsyncWebServerRequest *request,

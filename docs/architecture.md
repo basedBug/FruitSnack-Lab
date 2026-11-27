@@ -18,7 +18,7 @@ src/platform/            ADC, LEDC, NVS, WiFi, UART, status LED policy/driver, l
 src/core/ (lib/core)     pure types and algorithms
 ```
 
-`lib/core` has no Arduino dependency. It contains the thermistor math, safety supervisor, telemetry ring, UART frame formatting and settings validation. The status-LED state machine lives in `src/platform/status_led.cpp` and is native-tested against a host NeoPixel stub. `src/platform` is the only layer that touches hardware or ESP-IDF services. `src/net` depends on the core types and platform services; the core never depends on the network layer.
+`lib/core` has no Arduino dependency. It contains the command contract, thermistor math, safety supervisor, telemetry ring, UART frame formatting and settings validation. The status-LED state machine lives in `src/platform/status_led.cpp` and is native-tested against a host NeoPixel stub. `src/platform` is the only layer that touches hardware or ESP-IDF services. `src/net` depends on the core types and platform services; the core never depends on the network layer.
 
 ## Tasks
 

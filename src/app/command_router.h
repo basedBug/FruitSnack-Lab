@@ -8,7 +8,7 @@
 #include <functional>
 
 #include "app/command_types.h"
-#include "control/heater_controller.h"
+#include "core/command.h"
 #include "core/types.h"
 #include "platform/settings_store.h"
 #include "platform/wifi_service.h"
@@ -50,7 +50,7 @@ class CommandRouter {
   CommandReply cmdInfo(const String *args, int count);
   CommandReply cmdReboot(const String *args, int count);
 
-  bool enqueue(const Command &command);
+  bool enqueue(const core::Command &command);
 
   SettingsStore *settings_ = nullptr;
   WifiService *wifi_ = nullptr;

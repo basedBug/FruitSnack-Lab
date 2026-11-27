@@ -27,7 +27,7 @@ void App::begin() {
   settingsStore_.update(settings);
   lastSettingsRevision_ = settingsStore_.revision();
 
-  commandQueue_ = xQueueCreate(8, sizeof(Command));
+  commandQueue_ = xQueueCreate(8, sizeof(core::Command));
   stateQueue_ = xQueueCreate(1, sizeof(core::State));
   if (commandQueue_ == nullptr || stateQueue_ == nullptr) {
     gLogger.error("fatal: control queues could not be created");
@@ -71,7 +71,7 @@ void App::begin() {
         markActivity();
         return commands_.execute(command);
       },
-      [this](const Command &command) { return enqueueCommand(command); });
+      [this](const core::Command &command) { return enqueueCommand(command); });
 
   lastStateChangeMs_ = millis();
   lastLedMs_ = millis();
@@ -107,7 +107,7 @@ void App::runControl() {
   TickType_t lastWake = xTaskGetTickCount();
   for (;;) {
     if (commandQueue_ != nullptr) {
-      Command command;
+      core::Command command;
       while (xQueueReceive(commandQueue_, &command, 0) == pdTRUE) {
         controller_.handle(command);
       }
@@ -176,7 +176,7 @@ void App::runIo() {
   }
 }
 
-bool App::enqueueCommand(const Command &command) {
+bool App::enqueueCommand(const core::Command &command) {
   markActivity();
   if (commandQueue_ == nullptr) return false;
   return xQueueSend(commandQueue_, &command, 0) == pdTRUE;

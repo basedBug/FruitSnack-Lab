@@ -11,6 +11,7 @@
 #include "app/command_router.h"
 #include "app/command_types.h"
 #include "control/heater_controller.h"
+#include "core/command.h"
 #include "core/settings.h"
 #include "core/types.h"
 #include "net/web_server.h"
@@ -24,7 +25,7 @@ class App {
  public:
   void begin();
 
-  bool enqueueCommand(const Command &command);
+  bool enqueueCommand(const core::Command &command);
   core::State snapshot();
 
  private:

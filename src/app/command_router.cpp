@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "app/config.h"
+#include "core/command.h"
 #include "core/math.h"
 #include "core/settings.h"
 #include "core/text.h"
@@ -126,7 +127,7 @@ CommandReply CommandRouter::execute(const String &line) {
   return fail("unknown command; try 'help'");
 }
 
-bool CommandRouter::enqueue(const Command &command) {
+bool CommandRouter::enqueue(const core::Command &command) {
   if (queue_ == nullptr) return false;
   return xQueueSend(queue_, &command, 0) == pdTRUE;
 }
@@ -166,8 +167,8 @@ CommandReply CommandRouter::cmdSet(const String *args, int count) {
   const core::State state = stateProvider_();
   value = core::clampf(value, core::kMinSetpointC, state.maxTemperatureC);
 
-  Command command;
-  command.type = Command::Type::SetSetpoint;
+  core::Command command;
+  command.type = core::Command::Type::SetSetpoint;
   command.value = value;
   if (!enqueue(command)) return fail("command queue full");
 
@@ -193,8 +194,8 @@ CommandReply CommandRouter::cmdMode(const String *args, int count) {
     return fail("mode refused: pwm output is not ready");
   }
 
-  Command command;
-  command.type = Command::Type::SetMode;
+  core::Command command;
+  command.type = core::Command::Type::SetMode;
   command.mode = mode;
   if (!enqueue(command)) return fail("command queue full");
   reply.text = String("mode = ") + core::modeName(mode);
@@ -208,8 +209,8 @@ CommandReply CommandRouter::cmdManual(const String *args, int count) {
   if (!parseFloat(args[1], value)) return fail("invalid duty");
   value = core::clampf(value, 0.0f, 100.0f);
 
-  Command command;
-  command.type = Command::Type::SetManualDuty;
+  core::Command command;
+  command.type = core::Command::Type::SetManualDuty;
   command.value = value;
   if (!enqueue(command)) return fail("command queue full");
   reply.text = "manual duty = " + String(value, 1) + " %";
@@ -239,8 +240,8 @@ CommandReply CommandRouter::cmdPid(const String *args, int count) {
   settings.gains.kd = kd;
   core::sanitizeSettings(settings);
 
-  Command command;
-  command.type = Command::Type::SetGains;
+  core::Command command;
+  command.type = core::Command::Type::SetGains;
   command.gains = settings.gains;
   if (!enqueue(command)) return fail("command queue full");
   reply.text = "pid gains applied (not saved)";
@@ -297,8 +298,8 @@ CommandReply CommandRouter::cmdConfig(const String *args, int count) {
       stateProvider_ ? stateProvider_().gains : settings.gains;
   core::Settings applied = core::withLiveGains(settings, live, gainKey);
 
-  Command command;
-  command.type = Command::Type::ApplySettings;
+  core::Command command;
+  command.type = core::Command::Type::ApplySettings;
   command.settings = applied;
   if (!enqueue(command)) return fail("command queue full");
   settings_->update(settings);
@@ -344,8 +345,8 @@ CommandReply CommandRouter::cmdGraph(const String *args, int count) {
 
 CommandReply CommandRouter::cmdClear(const String *, int) {
   CommandReply reply;
-  Command command;
-  command.type = Command::Type::ClearTelemetry;
+  core::Command command;
+  command.type = core::Command::Type::ClearTelemetry;
   if (!enqueue(command)) return fail("command queue full");
   reply.text = "telemetry cleared";
   return reply;

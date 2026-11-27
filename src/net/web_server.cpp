@@ -219,8 +219,8 @@ void WebServer::handleConfigPost(AsyncWebServerRequest *request,
       stateProvider_ ? stateProvider_().gains : stored.gains;
   core::Settings applied = core::withLiveGains(stored, live, patchGains);
 
-  Command command;
-  command.type = Command::Type::ApplySettings;
+  core::Command command;
+  command.type = core::Command::Type::ApplySettings;
   command.settings = applied;
   if (!enqueue(command)) {
     sendError(request, 503, "command queue full");
@@ -417,6 +417,6 @@ void WebServer::sendDashboardMissing(AsyncWebServerRequest *request) {
   request->send(503, "text/html", page);
 }
 
-bool WebServer::enqueue(const Command &command) {
+bool WebServer::enqueue(const core::Command &command) {
   return commandSink_ ? commandSink_(command) : false;
 }
