@@ -10,14 +10,22 @@ export type Fault =
   | 'pwm-failure'
   | string;
 
-export interface PidTerms {
+export interface PidGains {
   kp: number | null;
   ki: number | null;
   kd: number | null;
+}
+
+export interface PidTerms {
   p: number | null;
   i: number | null;
   d: number | null;
   saturated: boolean;
+}
+
+export interface PidState {
+  gains: PidGains;
+  terms: PidTerms;
 }
 
 export interface SensorState {
@@ -53,7 +61,7 @@ export interface State {
   pwmReady: boolean;
   maxTemperature: number | null;
   loopHz: number;
-  pid: PidTerms;
+  pid: PidState;
   sensor: SensorState;
   system: SystemState;
 }

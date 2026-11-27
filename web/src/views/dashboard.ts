@@ -464,10 +464,10 @@ export class DashboardView {
     setText('sys-wifi', state.system.wifi);
     setText('sys-ip', state.system.ip || '--');
     setText('sys-rssi', state.system.rssi ? `${state.system.rssi} dBm` : '--');
-    setText('loop-p', num(state.pid.p, 2));
-    setText('loop-i', num(state.pid.i, 2));
-    setText('loop-d', num(state.pid.d, 2));
-    setText('loop-saturated', state.pid.saturated ? 'yes' : 'no');
+    setText('loop-p', num(state.pid.terms.p, 2));
+    setText('loop-i', num(state.pid.terms.i, 2));
+    setText('loop-d', num(state.pid.terms.d, 2));
+    setText('loop-saturated', state.pid.terms.saturated ? 'yes' : 'no');
     const adc = state.sensor.adcMv === null ? '--' : `${num(state.sensor.adcMv, 0)} mV`;
     const resistance = state.sensor.resistance === null ? '--' : `${num(state.sensor.resistance, 0)} Ω`;
     this.probeInline.textContent =

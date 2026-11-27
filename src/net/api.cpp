@@ -61,13 +61,15 @@ void stateToJson(JsonDocument &doc, const core::State &state) {
   root["loopHz"] = state.loopHz;
 
   JsonObject pid = root["pid"].to<JsonObject>();
-  setFinite(pid, "kp", state.gains.kp);
-  setFinite(pid, "ki", state.gains.ki);
-  setFinite(pid, "kd", state.gains.kd);
-  setFinite(pid, "p", state.terms.p);
-  setFinite(pid, "i", state.terms.i);
-  setFinite(pid, "d", state.terms.d);
-  pid["saturated"] = state.terms.saturated;
+  JsonObject gains = pid["gains"].to<JsonObject>();
+  setFinite(gains, "kp", state.gains.kp);
+  setFinite(gains, "ki", state.gains.ki);
+  setFinite(gains, "kd", state.gains.kd);
+  JsonObject terms = pid["terms"].to<JsonObject>();
+  setFinite(terms, "p", state.terms.p);
+  setFinite(terms, "i", state.terms.i);
+  setFinite(terms, "d", state.terms.d);
+  terms["saturated"] = state.terms.saturated;
 
   JsonObject sensor = root["sensor"].to<JsonObject>();
   sensor["status"] = core::sensorStatusName(state.sensor.status);

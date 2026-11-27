@@ -43,12 +43,15 @@ enum class WifiState : uint8_t {
   Disconnected = 3,
 };
 
+/// Tuning parameters set by the user (console `pid` or the dashboard gains).
 struct PidGains {
   float kp = 0.0f;
   float ki = 0.0f;
   float kd = 0.0f;
 };
 
+/// Instantaneous contributions computed each control cycle. Read-only
+/// telemetry, reported next to the gains so tuning sessions can see the split.
 struct PidTerms {
   float p = 0.0f;
   float i = 0.0f;

@@ -440,13 +440,8 @@ class Simulator {
       maxTemperature: this.maxTemperature,
       loopHz: 20,
       pid: {
-        kp: this.kp,
-        ki: this.ki,
-        kd: this.kd,
-        p,
-        i,
-        d,
-        saturated,
+        gains: { kp: this.kp, ki: this.ki, kd: this.kd },
+        terms: { p, i, d, saturated },
       },
       sensor: {
         status: this.sensorStatus,

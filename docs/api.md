@@ -23,9 +23,8 @@ Base URL: `http://<device>/`. All request and response bodies are JSON. There is
   "maxTemperature": 250.0,
   "loopHz": 20,
   "pid": {
-    "kp": 8.0, "ki": 0.2, "kd": 40.0,
-    "p": 100.8, "i": 2.1, "d": -29.7,
-    "saturated": false
+    "gains": { "kp": 8.0, "ki": 0.2, "kd": 40.0 },
+    "terms": { "p": 100.8, "i": 2.1, "d": -29.7, "saturated": false }
   },
   "sensor": {
     "status": "ok",
@@ -68,7 +67,7 @@ Base URL: `http://<device>/`. All request and response bodies are JSON. There is
 }
 ```
 
-The WiFi password is never returned. `kp`, `ki` and `kd` are the persisted gains; `/api/state` reports the gains currently used by the controller.
+The WiFi password is never returned. `kp`, `ki` and `kd` here are the persisted gains; `/api/state` reports the controller's live gains under `pid.gains`.
 
 `POST /api/config` accepts any subset of the same numeric keys plus `hostname`, `wifiSsid` and `wifiPassword`. The merged settings are validated and stored in NVS. A WiFi credential change is applied by the I/O task and may drop the current connection.
 

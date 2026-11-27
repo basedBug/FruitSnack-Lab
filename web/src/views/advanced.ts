@@ -2,7 +2,7 @@ import { api, errorText } from '../api';
 import { toast } from '../components/toast';
 import { duration, need, num, parseNumber, setIfNotFocused } from '../dom';
 import { store } from '../store';
-import type { Config, Info, State } from '../types';
+import type { Config, Info, PidGains, State } from '../types';
 
 function isGain(value: number | null | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -21,7 +21,7 @@ function gainChanged(
   return Math.abs(active - saved) >= 0.00005;
 }
 
-function gainsDiffer(active: State['pid'], saved: Config): boolean {
+function gainsDiffer(active: PidGains, saved: Config): boolean {
   return (
     gainChanged(active.kp, saved.kp) ||
     gainChanged(active.ki, saved.ki) ||
@@ -174,7 +174,7 @@ export class AdvancedView {
 
   private fillConfig(config: Config | null, gainSource: 'active' | 'saved' = 'active'): void {
     if (!config) return;
-    const active = store.state?.pid;
+    const active = store.state?.pid.gains;
     const gains =
       gainSource === 'active' && active && isGain(active.kp) && isGain(active.ki) && isGain(active.kd)
         ? active
@@ -200,7 +200,7 @@ export class AdvancedView {
 
   private renderGainNote(): void {
     const saved = store.config;
-    const active = store.state?.pid;
+    const active = store.state?.pid.gains;
     if (!saved) {
       this.gainNote.classList.remove('is-pending');
       this.gainNote.textContent = 'Apply changes the running controller. Save keeps gains after reboot.';
@@ -317,7 +317,7 @@ export class AdvancedView {
 
     this.fillConfig(saved, 'saved');
 
-    const active = store.state?.pid;
+    const active = store.state?.pid.gains;
     const activeDiffers = active !== undefined && gainsDiffer(active, saved);
     if (this.appliedGains === null && !activeDiffers) return;
 
