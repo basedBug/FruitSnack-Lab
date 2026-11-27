@@ -1,29 +1,28 @@
 // Build-time hardware and service configuration.
+//
+// Keep this header free of Arduino/ESP-IDF types so the native tests can
+// include it. Pin macros are numeric and still overridable with -D.
 #pragma once
-
-#include <Arduino.h>
 
 #define FW_NAME "FruitSnack"
 #define FW_VERSION "2.0.0"
 
 // NTC100K divider: 3V3 -- 4.7k -- GPIO2 -- NTC -- GND.
 #ifndef PIN_NTC
-#define PIN_NTC GPIO_NUM_2
+#define PIN_NTC 2
 #endif
 
 // Heater MOSFET gate.
 #ifndef PIN_HEATER_PWM
-#define PIN_HEATER_PWM GPIO_NUM_21
+#define PIN_HEATER_PWM 21
 #endif
 #define HEATER_PWM_FREQ_HZ 1000
 #define HEATER_PWM_BITS 8
 
 // Onboard WS2812 on the ESP32-S3-DevKitC-1.
 #ifndef PIN_STATUS_LED
-#define PIN_STATUS_LED GPIO_NUM_48
+#define PIN_STATUS_LED 48
 #endif
-#define STATUS_LED_COUNT 1
-#define STATUS_LED_BRIGHTNESS 32
 
 // UART console and MATLAB/Simulink telemetry tap.
 #define UART_BAUD 921600
@@ -32,7 +31,7 @@
 
 // Optional local first-boot defaults. Copy secrets.example.h to secrets.h
 // (git-ignored) to provide credentials without committing them.
-#if __has_include("secrets.h")
+#if __has_include("secrets.h") && !defined(PIO_UNIT_TESTING)
 #include "secrets.h"
 #endif
 

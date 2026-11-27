@@ -108,7 +108,7 @@ python tools/check_webui.py
 python tools/check_secrets.py
 ```
 
-The native environment tests the pure control core: thermistor conversion/filtering, safety and thermal-runaway latches, telemetry ring behavior, settings validation, UART frame bytes and LED pattern selection. It has no Arduino dependency.
+The native environment tests the control core (thermistor conversion/filtering, safety and thermal-runaway latches, telemetry ring behavior, settings validation and UART frame bytes) plus the status-LED policy against a host NeoPixel stub. It has no Arduino dependency.
 
 On Windows the native compiler must be on `PATH`; the MSYS2 UCRT64 toolchain is known to work:
 
@@ -169,7 +169,7 @@ The UART telemetry tap is frozen for the existing MATLAB logger and Simulink ser
 lib/core/       pure C++17 control algorithms and contracts
 src/app/        composition root, command router, configuration
 src/control/    QuickPID adapter and heater controller
-src/platform/   ADC, PWM, NVS, WiFi, LED, UART and logging
+src/platform/   ADC, PWM, NVS, WiFi, status LED policy/driver, UART and logging
 src/net/        REST/SSE server and JSON serialization
 web/            Vite/TypeScript dashboard source
 data/           built dashboard, flashed to LittleFS

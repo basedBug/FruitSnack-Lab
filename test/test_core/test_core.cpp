@@ -5,10 +5,10 @@
 
 #include "core/safety.h"
 #include "core/settings.h"
-#include "core/status_pattern.h"
 #include "core/telemetry.h"
 #include "core/thermistor.h"
 #include "core/uart_frames.h"
+#include "platform/status_led.h"
 
 void setUp() {}
 void tearDown() {}
@@ -253,159 +253,166 @@ static void test_settings_sanitize() {
   TEST_ASSERT_EQUAL_STRING("fruitsnake", settings.hostname);
 }
 
-static core::StatusInputs statusInputs(
+static StatusLed::Inputs ledInputs(
     const core::State &state,
     core::WifiState wifi = core::WifiState::Connected,
     uint32_t nowMs = 0) {
-  return core::StatusInputs{state, wifi, nowMs};
+  return StatusLed::Inputs{state, wifi, nowMs};
 }
 
-static void test_status_pattern_fault_precedence() {
+static FakeNeoPixel render(const StatusLed::Inputs &in) {
+  StatusLed led;
+  if (!led.begin()) return {};
+  led.update(in);
+  return fakeNeoPixel;
+}
+
+static void test_status_led_fault_precedence() {
   core::State state;
   state.mode = core::Mode::Pid;
   state.phase = core::Phase::Heating;
   state.fault = core::FaultReason::Runaway;
   state.outputPct = 100.0f;
 
-  core::StatusInputs in = statusInputs(state, core::WifiState::Connected, 0);
+  StatusLed::Inputs in = ledInputs(state, core::WifiState::Connected, 0);
   in.booting = true;
   in.activityAgeMs = 0;
-  core::LedFrame frame = core::statusFrame(in);
+  FakeNeoPixel frame = render(in);
   TEST_ASSERT_EQUAL_UINT8(255, frame.r);
   TEST_ASSERT_EQUAL_UINT8(0, frame.g);
   TEST_ASSERT_EQUAL_UINT8(0, frame.b);
 
   in.nowMs = 100;
-  frame = core::statusFrame(in);
+  frame = render(in);
   TEST_ASSERT_EQUAL_UINT8(0, frame.r);
   TEST_ASSERT_EQUAL_UINT8(0, frame.g);
   TEST_ASSERT_EQUAL_UINT8(0, frame.b);
 }
 
-static void test_status_pattern_overtemp_alternates() {
+static void test_status_led_overtemp_alternates() {
   core::State state;
   state.fault = core::FaultReason::Overtemp;
-  core::StatusInputs in = statusInputs(state, core::WifiState::Connected, 0);
-  core::LedFrame red = core::statusFrame(in);
+  StatusLed::Inputs in = ledInputs(state, core::WifiState::Connected, 0);
+  FakeNeoPixel red = render(in);
   TEST_ASSERT_EQUAL_UINT8(255, red.r);
   TEST_ASSERT_EQUAL_UINT8(0, red.g);
 
   in.nowMs = 250;
-  core::LedFrame amber = core::statusFrame(in);
+  FakeNeoPixel amber = render(in);
   TEST_ASSERT_EQUAL_UINT8(255, amber.r);
   TEST_ASSERT_GREATER_THAN_UINT8(0, amber.g);
 }
 
-static void test_status_pattern_stale_wins() {
+static void test_status_led_stale_wins() {
   core::State state;
   state.mode = core::Mode::Off;
-  core::StatusInputs in = statusInputs(state, core::WifiState::Connected, 0);
+  StatusLed::Inputs in = ledInputs(state, core::WifiState::Connected, 0);
   in.stale = true;
-  core::LedFrame frame = core::statusFrame(in);
+  FakeNeoPixel frame = render(in);
   TEST_ASSERT_EQUAL_UINT8(255, frame.r);
   TEST_ASSERT_EQUAL_UINT8(255, frame.g);
   TEST_ASSERT_EQUAL_UINT8(255, frame.b);
 
   in.nowMs = 60;
-  frame = core::statusFrame(in);
+  frame = render(in);
   TEST_ASSERT_EQUAL_UINT8(0, frame.r);
   TEST_ASSERT_EQUAL_UINT8(0, frame.g);
   TEST_ASSERT_EQUAL_UINT8(0, frame.b);
 }
 
-static void test_status_pattern_thermal_colors() {
+static void test_status_led_thermal_colors() {
   core::State state;
   state.mode = core::Mode::Pid;
   state.phase = core::Phase::AtSetpoint;
-  core::StatusInputs in = statusInputs(state, core::WifiState::Connected, 0);
-  core::LedFrame frame = core::statusFrame(in);
+  StatusLed::Inputs in = ledInputs(state, core::WifiState::Connected, 0);
+  FakeNeoPixel frame = render(in);
   TEST_ASSERT_GREATER_THAN_UINT8(0, frame.g);
   TEST_ASSERT_EQUAL_UINT8(0, frame.r);
 
   state.phase = core::Phase::Cooling;
-  frame = core::statusFrame(in);
+  frame = render(in);
   TEST_ASSERT_GREATER_THAN_UINT8(0, frame.b);
   TEST_ASSERT_EQUAL_UINT8(0, frame.r);
 }
 
-static void test_status_pattern_boot_white() {
+static void test_status_led_boot_white() {
   core::State state;
-  core::StatusInputs in = statusInputs(state, core::WifiState::Connected, 0);
+  StatusLed::Inputs in = ledInputs(state, core::WifiState::Connected, 0);
   in.booting = true;
-  core::LedFrame frame = core::statusFrame(in);
+  FakeNeoPixel frame = render(in);
   TEST_ASSERT_EQUAL_UINT8(255, frame.r);
   TEST_ASSERT_EQUAL_UINT8(255, frame.g);
   TEST_ASSERT_EQUAL_UINT8(255, frame.b);
 
   in.booting = false;
-  frame = core::statusFrame(in);
+  frame = render(in);
   TEST_ASSERT_FALSE(frame.r == 255 && frame.g == 255 && frame.b == 255);
 }
 
-static void test_status_pattern_activity_flash() {
+static void test_status_led_activity_flash() {
   core::State state;
-  core::StatusInputs in = statusInputs(state, core::WifiState::Connected, 0);
+  StatusLed::Inputs in = ledInputs(state, core::WifiState::Connected, 0);
   in.activityAgeMs = 0;
-  core::LedFrame frame = core::statusFrame(in);
+  FakeNeoPixel frame = render(in);
   TEST_ASSERT_EQUAL_UINT8(0, frame.r);
   TEST_ASSERT_GREATER_THAN_UINT8(0, frame.g);
   TEST_ASSERT_GREATER_THAN_UINT8(0, frame.b);
   TEST_ASSERT_GREATER_THAN_UINT8(frame.g, frame.b);
 
   in.activityAgeMs = 100;
-  frame = core::statusFrame(in);
+  frame = render(in);
   TEST_ASSERT_EQUAL_UINT8(0, frame.r);
   TEST_ASSERT_GREATER_THAN_UINT8(0, frame.g);
   TEST_ASSERT_GREATER_THAN_UINT8(0, frame.b);
 
   in.activityAgeMs = 200;
-  frame = core::statusFrame(in);
+  frame = render(in);
   TEST_ASSERT_GREATER_THAN_UINT8(frame.b, frame.g);
 }
 
-static void test_status_pattern_dashboard_idle() {
+static void test_status_led_dashboard_idle() {
   core::State state;
-  core::StatusInputs in = statusInputs(state, core::WifiState::Connected, 0);
-  core::LedFrame green = core::statusFrame(in);
+  StatusLed::Inputs in = ledInputs(state, core::WifiState::Connected, 0);
+  FakeNeoPixel green = render(in);
   TEST_ASSERT_GREATER_THAN_UINT8(0, green.g);
   TEST_ASSERT_GREATER_THAN_UINT8(green.b, green.g);
 
   in.dashboardConnected = true;
-  core::LedFrame blue = core::statusFrame(in);
+  FakeNeoPixel blue = render(in);
   TEST_ASSERT_GREATER_THAN_UINT8(0, blue.b);
   TEST_ASSERT_GREATER_THAN_UINT8(blue.g, blue.b);
 }
 
-static void test_status_pattern_wifi_states() {
+static void test_status_led_wifi_states() {
   core::State state;
-  core::StatusInputs in = statusInputs(state, core::WifiState::Ap, 0);
-  core::LedFrame dimPurple = core::statusFrame(in);
+  StatusLed::Inputs in = ledInputs(state, core::WifiState::Ap, 0);
+  FakeNeoPixel dimPurple = render(in);
   TEST_ASSERT_GREATER_THAN_UINT8(0, dimPurple.r);
   TEST_ASSERT_GREATER_THAN_UINT8(0, dimPurple.b);
 
   in.nowMs = 1000;
-  core::LedFrame brightPurple = core::statusFrame(in);
+  FakeNeoPixel brightPurple = render(in);
   TEST_ASSERT_GREATER_THAN_UINT8(dimPurple.r, brightPurple.r);
   TEST_ASSERT_GREATER_THAN_UINT8(dimPurple.b, brightPurple.b);
 
   in.wifi = core::WifiState::Connecting;
   in.nowMs = 0;
-  core::LedFrame dimAmber = core::statusFrame(in);
+  FakeNeoPixel dimAmber = render(in);
   TEST_ASSERT_GREATER_THAN_UINT8(0, dimAmber.r);
   TEST_ASSERT_GREATER_THAN_UINT8(0, dimAmber.g);
   in.nowMs = 600;
-  core::LedFrame brightAmber = core::statusFrame(in);
+  FakeNeoPixel brightAmber = render(in);
   TEST_ASSERT_GREATER_THAN_UINT8(dimAmber.r, brightAmber.r);
 
   in.wifi = core::WifiState::Disconnected;
   in.nowMs = 0;
-  core::LedFrame lost = core::statusFrame(in);
+  FakeNeoPixel lost = render(in);
   TEST_ASSERT_EQUAL_UINT8(0, lost.r);
   TEST_ASSERT_EQUAL_UINT8(80, lost.g);
   TEST_ASSERT_EQUAL_UINT8(255, lost.b);
 
   in.nowMs = 100;
-  core::LedFrame base = core::statusFrame(in);
+  FakeNeoPixel base = render(in);
   TEST_ASSERT_EQUAL_UINT8(0, base.r);
   TEST_ASSERT_GREATER_THAN_UINT8(0, base.g);
 }
@@ -427,13 +434,13 @@ int main(int, char **) {
   RUN_TEST(test_uart_ascii_frame_is_byte_exact);
   RUN_TEST(test_uart_binary_frame_is_byte_exact);
   RUN_TEST(test_settings_sanitize);
-  RUN_TEST(test_status_pattern_fault_precedence);
-  RUN_TEST(test_status_pattern_overtemp_alternates);
-  RUN_TEST(test_status_pattern_stale_wins);
-  RUN_TEST(test_status_pattern_thermal_colors);
-  RUN_TEST(test_status_pattern_boot_white);
-  RUN_TEST(test_status_pattern_activity_flash);
-  RUN_TEST(test_status_pattern_dashboard_idle);
-  RUN_TEST(test_status_pattern_wifi_states);
+  RUN_TEST(test_status_led_fault_precedence);
+  RUN_TEST(test_status_led_overtemp_alternates);
+  RUN_TEST(test_status_led_stale_wins);
+  RUN_TEST(test_status_led_thermal_colors);
+  RUN_TEST(test_status_led_boot_white);
+  RUN_TEST(test_status_led_activity_flash);
+  RUN_TEST(test_status_led_dashboard_idle);
+  RUN_TEST(test_status_led_wifi_states);
   return UNITY_END();
 }

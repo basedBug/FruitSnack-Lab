@@ -48,7 +48,15 @@ void App::begin() {
   controller_.begin(settings, static_cast<uint8_t>(PIN_NTC),
                     static_cast<uint8_t>(PIN_HEATER_PWM), HEATER_PWM_FREQ_HZ,
                     HEATER_PWM_BITS);
-  led_.begin();
+  if (led_.begin()) {
+    gLogger.info("led: WS2812 on GPIO%d, %u pixel(s), brightness %u",
+                 static_cast<int>(StatusLed::kPin),
+                 static_cast<unsigned>(StatusLed::kCount),
+                 static_cast<unsigned>(StatusLed::kBrightness));
+  } else {
+    gLogger.error("led: NeoPixel begin failed on GPIO%d",
+                  static_cast<int>(StatusLed::kPin));
+  }
   wifi_.begin(settings);
 
   commands_.begin(
@@ -167,7 +175,7 @@ void App::runIo() {
           lastActivityMs_.load(std::memory_order_relaxed);
       const uint32_t activityAgeMs =
           lastActivity == 0 ? UINT32_MAX : now - lastActivity;
-      const core::StatusInputs inputs{
+      const StatusLed::Inputs inputs{
           raw,
           wifi_.state(),
           now,
@@ -176,7 +184,7 @@ void App::runIo() {
           activityAgeMs,
           dashboardClients_ > 0,
       };
-      led_.update(core::statusFrame(inputs));
+      led_.update(inputs);
     }
 
     web_.loop(now);

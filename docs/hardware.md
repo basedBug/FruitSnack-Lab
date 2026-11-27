@@ -21,7 +21,7 @@ Keep USB CDC enabled on both boards. With USB CDC disabled, `Serial` maps to UAR
 | USB CDC | native USB | logs, flashing |
 | WS2812 | GPIO48 | onboard RGB LED on the DevKitC-1 |
 
-`PIN_NTC`, `PIN_HEATER_PWM` and `PIN_STATUS_LED` are compile-time overridable with `-D` build flags.
+`PIN_NTC`, `PIN_HEATER_PWM` and `PIN_STATUS_LED` live in `src/app/config.h` and are compile-time overridable with `-D` build flags.
 
 ## NTC divider
 
@@ -51,7 +51,7 @@ An open NTC and a cold NTC both rail the ADC with the 4.7 kΩ divider. The therm
 
 ## WS2812 status LED
 
-The onboard WS2812 is driven at low brightness (32/255). The I/O task updates it; the control task never touches the LED. Idle uses a breathing pattern so the LED is visibly on without being distracting. The boot white flash also serves as a self-test.
+The onboard WS2812 is driven at low brightness (32/255). Its state machine and driver live in `src/platform/status_led.cpp`; the I/O task supplies `StatusLed::Inputs`. The control task never touches the LED. Idle uses a breathing pattern so the LED is visibly on without being distracting. The boot white flash also serves as a self-test.
 
 | Priority | Condition | Color | Pattern |
 |---|---|---|---|

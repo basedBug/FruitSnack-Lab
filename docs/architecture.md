@@ -14,11 +14,11 @@ web/                     browser dashboard
 src/net/                 AsyncWebServer, REST routes, SSE, JSON
 src/app/                 composition root, command router, task creation
 src/control/             heater controller, QuickPID adapter
-src/platform/            ADC, LEDC, NVS, WiFi, UART, WS2812, logging
+src/platform/            ADC, LEDC, NVS, WiFi, UART, status LED policy/driver, logging
 src/core/ (lib/core)     pure types and algorithms
 ```
 
-`lib/core` has no Arduino dependency. It contains the thermistor math, safety supervisor, telemetry ring, UART frame formatting, settings validation and LED pattern selection. `src/platform` is the only layer that touches hardware or ESP-IDF services. `src/net` depends on the core types and platform services; the core never depends on the network layer.
+`lib/core` has no Arduino dependency. It contains the thermistor math, safety supervisor, telemetry ring, UART frame formatting and settings validation. The status-LED state machine lives in `src/platform/status_led.cpp` and is native-tested against a host NeoPixel stub. `src/platform` is the only layer that touches hardware or ESP-IDF services. `src/net` depends on the core types and platform services; the core never depends on the network layer.
 
 ## Tasks
 
@@ -93,7 +93,7 @@ Persisted values: hostname, WiFi credentials, setpoint, max temperature, output 
 
 ## Status LED
 
-`core::statusFrame` maps the control state, WiFi state, boot flag, recent command/API activity and whether an SSE dashboard client is connected to a color and pattern; `platform::StatusLed` writes it through Adafruit NeoPixel. The LED is updated by the I/O task, never by the control task. The color table is in `docs/hardware.md`.
+`StatusLed::update` maps the control state, WiFi state, boot flag, recent command/API activity and whether an SSE dashboard client is connected to a color and pattern; the same class writes it through Adafruit NeoPixel. The LED is updated by the I/O task, never by the control task. The color table is in `docs/hardware.md`.
 
 ## UART tap
 
