@@ -141,6 +141,15 @@ void App::runIo() {
       lastStateChangeMs_ = now;
     }
     const bool stale = now - lastStateChangeMs_ > 1000;
+    // The control task cannot recover on its own (no watchdog), so this
+    // rising edge is logged once: the serial console and the log ring get
+    // a legible companion to the LED's red fault breath.
+    if (stale && !staleLogged_) {
+      staleLogged_ = true;
+      gLogger.warn("control: snapshot stalled");
+    } else if (!stale) {
+      staleLogged_ = false;
+    }
 
     uart_.loop(now, haveState ? raw : snapshot());
 

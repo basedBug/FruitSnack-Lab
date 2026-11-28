@@ -51,6 +51,7 @@ class App {
   uint32_t lastStateSeq_ = 0;
   uint32_t lastStateChangeMs_ = 0;
   uint32_t bootLedStartMs_ = 0;
+  bool staleLogged_ = false;
   volatile bool rebootPending_ = false;
 };
 

@@ -334,8 +334,8 @@ class Simulator {
       ['info', 'mock controller online'],
       ['info', 'NVS settings loaded'],
       ['info', 'wifi connected · 192.168.1.42'],
-      ['ok', 'control loop started at 20 Hz'],
-      ['info', this.mode === 'manual' ? 'mode = manual' : this.mode === 'off' ? 'mode = off' : 'mode = pid'],
+      ['info', 'control loop started at 20 Hz'],
+      ['info', `mode: ${this.mode}`],
     ];
     if (this.fault !== 'none') {
       messages.push(['error', `latched fault: ${this.fault}`]);
@@ -518,7 +518,6 @@ class Simulator {
       this.baseTemperature = clamp(this.setpoint - 12.6, 20, this.maxTemperature);
       this.baseOutput = clamp((this.setpoint - this.baseTemperature) * 5.8, 0, this.outputLimit);
     }
-    this.addLog('info', `setpoint = ${round(this.setpoint, 1)} °C`);
     return this.setpoint;
   }
 
@@ -534,7 +533,7 @@ class Simulator {
       this.baseTemperature = clamp(this.setpoint - 12.6, 20, this.maxTemperature);
       this.baseOutput = clamp((this.setpoint - this.baseTemperature) * 5.8, 0, this.outputLimit);
     }
-    this.addLog('ok', `mode = ${mode}`);
+    this.addLog('info', `mode: ${mode}`);
   }
 
   setManual(value: number): number {
@@ -543,7 +542,6 @@ class Simulator {
       this.baseOutput = this.manualDuty;
       this.baseTemperature = clamp(25 + this.manualDuty * 1.4, 25, this.maxTemperature - 10);
     }
-    this.addLog('info', `manual duty = ${round(this.manualDuty, 1)} %`);
     return this.manualDuty;
   }
 
@@ -555,9 +553,6 @@ class Simulator {
       this.savedKp = kp;
       this.savedKi = ki;
       this.savedKd = kd;
-      this.addLog('ok', `pid gains saved: ${kp} / ${ki} / ${kd}`);
-    } else {
-      this.addLog('info', `pid gains applied (not saved): ${kp} / ${ki} / ${kd}`);
     }
   }
 
@@ -567,7 +562,7 @@ class Simulator {
     if (typeof patch.control?.outputLimit === 'number') this.outputLimit = patch.control.outputLimit;
     if (typeof patch.sensor?.offset === 'number') this.sensorOffset = patch.sensor.offset;
     if (typeof patch.sensor?.pullupOhms === 'number') this.ntcPullupOhms = patch.sensor.pullupOhms;
-    this.addLog('ok', 'configuration saved');
+    this.addLog('info', 'settings saved');
   }
 
   reboot(): void {
@@ -585,7 +580,6 @@ class Simulator {
     this.kd = this.savedKd;
     this.samples = [];
     this.seedLogs();
-    this.addLog('warn', 'mock reboot requested');
     this.broadcast('state', this.state());
   }
 

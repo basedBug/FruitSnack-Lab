@@ -34,7 +34,7 @@ bool SettingsStore::begin() {
   }
 
   current_ = core::defaultSettings();
-  gLogger.info("settings using defaults (nothing stored yet)");
+  gLogger.info("settings using defaults (no compatible record stored)");
   return true;
 }
 
