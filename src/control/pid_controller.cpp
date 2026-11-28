@@ -30,7 +30,12 @@ void PidController::setOutputLimit(float percent) {
   if (percent < 0.0f) percent = 0.0f;
   if (percent > 100.0f) percent = 100.0f;
   outputLimit_ = percent;
-  pid_.SetOutputLimits(0.0f, outputLimit_);
+  // QuickPID silently ignores a degenerate range (Min >= Max), so a zero
+  // limit must not be forwarded: the library would keep clamping at its
+  // previous range while outputLimit_ says zero. compute() pins the drive
+  // to outputLimit_ itself, and the library's anti-windup keeps operating
+  // at the last valid range until a non-zero limit arrives.
+  if (outputLimit_ > 0.0f) pid_.SetOutputLimits(0.0f, outputLimit_);
 }
 
 void PidController::setSampleTimeMs(uint32_t periodMs) {
@@ -58,6 +63,11 @@ float PidController::compute(float setpointC, float measurementC) {
   input_ = measurementC;
   setAutomatic(true);
   pid_.Compute();
+  // The final clamp belongs to this controller, not the library: it stays
+  // correct even when outputLimit_ is zero and QuickPID is still clamping
+  // at its last accepted range.
+  if (output_ > outputLimit_) output_ = outputLimit_;
+  if (output_ < 0.0f) output_ = 0.0f;
   return output_;
 }
 
