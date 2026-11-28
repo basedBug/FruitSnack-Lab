@@ -1,6 +1,7 @@
 #include "app/app.h"
 
 #include <cstring>
+#include <esp_task_wdt.h>
 
 #include "config/config.h"
 #include "core/text.h"
@@ -100,8 +101,16 @@ void App::ioTaskEntry(void *arg) {
 }
 
 void App::runControl() {
+  // Subscribe this task to the framework's task watchdog (5 s,
+  // CONFIG_ESP_TASK_WDT_TIMEOUT_S). A hung control task would leave the
+  // LEDC output at its last duty with no supervision at all, so the
+  // watchdog is the action behind the io task's one-second stale warn.
+  if (esp_task_wdt_add(nullptr) != ESP_OK) {
+    gLogger.warn("control: watchdog subscribe failed");
+  }
   TickType_t lastWake = xTaskGetTickCount();
   for (;;) {
+    esp_task_wdt_reset();
     if (commandQueue_ != nullptr) {
       core::Command command;
       while (xQueueReceive(commandQueue_, &command, 0) == pdTRUE) {
@@ -120,7 +129,15 @@ void App::runControl() {
 }
 
 void App::runIo() {
+  // The io task is not a thermal hazard if it hangs (control keeps
+  // supervising on its own core), but a dead io task means a silent
+  // dashboard, LED and UART. Subscribe it for liveness; the feed below
+  // keeps the 5 s watchdog at bay on every wake.
+  if (esp_task_wdt_add(nullptr) != ESP_OK) {
+    gLogger.warn("io: watchdog subscribe failed");
+  }
   for (;;) {
+    esp_task_wdt_reset();
     const uint32_t now = millis();
 
     settingsStore_.loop(now);

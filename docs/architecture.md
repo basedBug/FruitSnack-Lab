@@ -59,7 +59,7 @@ The heater pin is driven low before LEDC attach. The initial mode is always `off
 6. Apply LEDC duty, derive `heating` / `at-setpoint` / `cooling`, and publish a snapshot.
 7. Push a telemetry sample every 250 ms.
 
-`state.seq` increments once per control cycle. The I/O task uses it to detect a stalled control loop and to fold the LED into the red fault breath.
+`state.seq` increments once per control cycle. The I/O task uses it to detect a stalled control loop, to fold the LED into the red fault breath and to log a stale warning; both firmware tasks are subscribed to the framework's 5 s task watchdog, so a hung task panics, reboots the device and cuts the output.
 
 ## Safety supervisor
 

@@ -69,7 +69,7 @@ If an external 5 V WS2812 strip is used later, add a 330 Ω series resistor, a 1
 
 ## Safety limitations
 
-- There is no task watchdog. If the control task hangs while the LEDC output is non-zero, the PWM peripheral can continue driving the gate. The status LED joins the red fault breath, but it does not cut the output. A hardware fuse and gate pull-down are the final protection.
+- Both firmware tasks are subscribed to the task watchdog (5 s, `CONFIG_ESP_TASK_WDT_TIMEOUT_S`). A hung control task used to leave the LEDC output at its last duty with no supervision at all; now the hang is bounded to about 5 s plus the reboot gap before the gate pull-down takes over. The status LED and a one-second stale warning precede the reset. A hardware fuse and gate pull-down remain the final protection.
 - The 4.7 kΩ divider cannot distinguish an open NTC from a cold NTC. The thermal-runaway supervisor covers this in PID and Manual modes, but it is not a substitute for a hardware thermal fuse.
 - The setup AP is open and the API has no authentication. Run the device on a trusted network.
 

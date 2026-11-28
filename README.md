@@ -156,7 +156,7 @@ The API is REST for writes and Server-Sent Events for live state, samples and lo
   - PID: output ≥ 20 %, setpoint at least 5 °C above the reading, 60 s window, minimum 2 °C rise.
   - Manual: output ≥ 50 %, temperature below 100 °C, 300 s window, minimum 5 °C rise.
   - A trip latches until reboot and forces the heater off.
-- There is currently no task watchdog. This is a documented, accepted limitation; the LED joins the red fault breath if the control snapshot stops advancing.
+- Both firmware tasks are subscribed to the framework's task watchdog (5 s). If a task hangs, it panics with a backtrace on the console and reboots the device, which cuts the output; the LED and a one-second stale warning precede it. A hardware fuse and gate pull-down remain the final protection.
 
 See [`docs/architecture.md`](docs/architecture.md) for the task and data-flow design.
 
