@@ -147,15 +147,47 @@ void HeaterController::update(uint32_t nowMs) {
   safetyInput.mode = mode_;
   safetyInput.nowMs = nowMs;
 
+  // Safety verdict. Kinds and recovery (detector: lib/core/src/safety.cpp,
+  // thresholds: lib/core/include/core/constants.h):
+  //   Runaway             latched until reboot.
+  //   Overtemp            latches at max, clears 5 C below it.
+  //   Sensor short/open/  recomputed every cycle from the current batch;
+  //   range               they clear when readings are valid again, and a
+  //                      failing sensor can swap kinds directly (no None
+  //                      in between) - the log then names the new kind only.
+  //   PwmFailure          synthesized below when the LEDC channel is dead;
+  //                      latched until reboot (no re-attach path).
+  const core::FaultReason previous = fault_;
   fault_ = safety_.evaluate(safetyInput);
   pwmReady_ = heater_.ready();
   if (!pwmReady_ && fault_ == core::FaultReason::None) {
     fault_ = core::FaultReason::PwmFailure;
   }
+  if (fault_ != previous) {
+    if (fault_ == core::FaultReason::None) {
+      gLogger.info("fault cleared: %s", core::faultName(previous));
+    } else {
+      gLogger.warn("fault: %s", core::faultName(fault_));
+    }
+  }
 
   if (fault_ != core::FaultReason::None) {
-    stopHeater();
-    phase_ = core::Phase::Fault;
+    // Every kind gets the same response: cut the output, hold Fault. The
+    // switch keeps the set explicit, so a new FaultReason fails to compile
+    // here instead of passing through silently.
+    switch (fault_) {
+      case core::FaultReason::Runaway:
+      case core::FaultReason::Overtemp:
+      case core::FaultReason::PwmFailure:
+      case core::FaultReason::SensorShort:
+      case core::FaultReason::SensorOpen:
+      case core::FaultReason::SensorRange:
+        stopHeater();
+        phase_ = core::Phase::Fault;
+        break;
+      case core::FaultReason::None:
+        break;  // Unreachable: the arm guard excludes None.
+    }
   } else if (mode_ == core::Mode::Off) {
     stopHeater();
     phase_ = core::Phase::Off;

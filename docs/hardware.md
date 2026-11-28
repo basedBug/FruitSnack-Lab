@@ -72,3 +72,5 @@ If an external 5 V WS2812 strip is used later, add a 330 Ω series resistor, a 1
 - There is no task watchdog. If the control task hangs while the LEDC output is non-zero, the PWM peripheral can continue driving the gate. The status LED joins the red fault breath, but it does not cut the output. A hardware fuse and gate pull-down are the final protection.
 - The 4.7 kΩ divider cannot distinguish an open NTC from a cold NTC. The thermal-runaway supervisor covers this in PID and Manual modes, but it is not a substitute for a hardware thermal fuse.
 - The setup AP is open and the API has no authentication. Run the device on a trusted network.
+
+Faults are announced on the console and the log ring (dashboard console, `GET /api/logs`) as they trip and clear. Runaway and PWM failure announce once and latch until reboot; overtemp announces its trip and, later, its clear around the 5 °C hysteresis; sensor faults announce each transition. Because the sensor-fault kind is recomputed every cycle, one failing sensor can swap directly between short, open and range — the log then names the new fault without a clearing line for the old one.
