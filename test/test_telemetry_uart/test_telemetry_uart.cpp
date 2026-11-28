@@ -36,6 +36,29 @@ static void test_telemetry_ring_wrap_and_copy() {
   TEST_ASSERT_EQUAL_UINT32(core::kTelemetryCapacity + 4, out[0].tMs);
 }
 
+static void test_telemetry_copy_since_window() {
+  core::TelemetryRing ring;
+  for (uint32_t i = 0; i < 4; ++i) {
+    core::Sample sample;
+    sample.tMs = i;
+    ring.push(sample);
+  }
+
+  // The dashboard resync polls with since=<last seen t>; only strictly
+  // newer samples come back.
+  core::Sample out[4];
+  TEST_ASSERT_EQUAL_UINT32(2, ring.copySince(1, out, 4));
+  TEST_ASSERT_EQUAL_UINT32(2, out[0].tMs);
+  TEST_ASSERT_EQUAL_UINT32(3, out[1].tMs);
+
+  // since=0 means "everything".
+  TEST_ASSERT_EQUAL_UINT32(4, ring.copySince(0, out, 4));
+  TEST_ASSERT_EQUAL_UINT32(0, out[0].tMs);
+
+  // A since newer than every sample yields an empty window.
+  TEST_ASSERT_EQUAL_UINT32(0, ring.copySince(3, out, 4));
+}
+
 static void test_uart_ascii_frame_is_byte_exact() {
   char out[80];
   const size_t length = core::formatAsciiTelemetry(out, sizeof(out), 1234, 100.0f,
@@ -63,6 +86,7 @@ static void test_uart_binary_frame_is_byte_exact() {
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_telemetry_ring_wrap_and_copy);
+  RUN_TEST(test_telemetry_copy_since_window);
   RUN_TEST(test_uart_ascii_frame_is_byte_exact);
   RUN_TEST(test_uart_binary_frame_is_byte_exact);
   return UNITY_END();

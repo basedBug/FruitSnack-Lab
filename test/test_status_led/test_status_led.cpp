@@ -214,6 +214,29 @@ static void test_status_led_network_and_idle_breathing() {
   TEST_ASSERT_EQUAL_UINT8(190, idlePeak.b);
 }
 
+static void test_status_led_dedupes_identical_frames() {
+  core::State state;
+  StatusLed led;
+  if (!led.begin()) {
+    TEST_FAIL();
+    return;
+  }
+  const uint32_t afterBegin = fakeNeoPixel.shows;  // begin() writes once
+
+  led.update(ledInputs(state, core::WifiState::Connected, 0));
+  const uint32_t afterFirst = fakeNeoPixel.shows;
+  TEST_ASSERT_EQUAL_UINT32(afterBegin + 1, afterFirst);  // a new color is written
+
+  // The same frame again: the color is unchanged, so no redundant driver
+  // write reaches the LED.
+  led.update(ledInputs(state, core::WifiState::Connected, 0));
+  TEST_ASSERT_EQUAL_UINT32(afterFirst, fakeNeoPixel.shows);
+
+  // A different phase of the breath writes again.
+  led.update(ledInputs(state, core::WifiState::Connected, 1500));
+  TEST_ASSERT_EQUAL_UINT32(afterFirst + 1, fakeNeoPixel.shows);
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_status_led_fault_is_red_breath);
@@ -224,5 +247,6 @@ int main(int, char **) {
   RUN_TEST(test_status_led_driving_amber_breath);
   RUN_TEST(test_status_led_connecting_blue_breath_below_thermal);
   RUN_TEST(test_status_led_network_and_idle_breathing);
+  RUN_TEST(test_status_led_dedupes_identical_frames);
   return UNITY_END();
 }

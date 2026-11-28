@@ -71,6 +71,30 @@ static void test_thermistor_batch_filter_and_offset() {
   TEST_ASSERT_FLOAT_WITHIN(1.0f, 151.5f, offset.temperatureC);
 }
 
+static void test_thermistor_ema_step_and_raw_median() {
+  core::Thermistor thermistor;
+  core::AdcSample hot[5];
+  for (size_t i = 0; i < 5; ++i) hot[i] = sampleAt(985.0f, 1222);  // ~150 C
+  core::SensorReading first = thermistor.process(hot, 5);
+  TEST_ASSERT_FLOAT_WITHIN(1.0f, 150.0f, first.temperatureC);
+
+  // A step down to ~140 C: the EMA (alpha 0.25) moves a quarter of the
+  // way, so the smoothed temperature lags the live measurement.
+  core::AdcSample step[5];
+  for (size_t i = 0; i < 5; ++i) step[i] = sampleAt(1147.0f, 1423);  // ~140 C
+  core::SensorReading smoothed = thermistor.process(step, 5);
+  TEST_ASSERT_FLOAT_WITHIN(1.0f, 147.5f, smoothed.temperatureC);
+
+  // temperatureRaw is the live batch median, not the smoothed value.
+  TEST_ASSERT_FLOAT_WITHIN(1.0f, 140.0f, smoothed.rawTemperatureC);
+
+  // setConfig reseeds the EMA: the next batch reads raw again.
+  core::NtcConfig config = thermistor.config();
+  thermistor.setConfig(config);
+  core::SensorReading reseeded = thermistor.process(step, 5);
+  TEST_ASSERT_FLOAT_WITHIN(1.0f, 140.0f, reseeded.temperatureC);
+}
+
 static void test_thermistor_outlier_rejection() {
   core::Thermistor thermistor;
   core::AdcSample samples[5];
@@ -95,6 +119,7 @@ int main(int, char **) {
   RUN_TEST(test_thermistor_railed_cold_reading_is_below_range);
   RUN_TEST(test_thermistor_hard_wiring_faults);
   RUN_TEST(test_thermistor_batch_filter_and_offset);
+  RUN_TEST(test_thermistor_ema_step_and_raw_median);
   RUN_TEST(test_thermistor_outlier_rejection);
   return UNITY_END();
 }

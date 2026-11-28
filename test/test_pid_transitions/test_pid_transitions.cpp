@@ -4,6 +4,8 @@
 // The clock is g_mockMicros, advanced by tick() = one 50 ms control cycle.
 #include <unity.h>
 
+#include <cmath>
+
 #include "QuickPID.h"
 #include "control/pid_controller.h"
 #include "core/types.h"
@@ -195,6 +197,71 @@ static void test_gate_boundary_holds_output() {
   TEST_ASSERT_FLOAT_WITHIN(0.01f, fired + 0.05f, resumed);
 }
 
+// Non-finite inputs hold the last output instead of feeding garbage into
+// the PID. The control task isfinite-guards its measurements too, so this
+// pins the second line of defence.
+static void test_nonfinite_input_holds_output() {
+  PidController pid;
+  pid.setOutputLimit(100.0f);
+  pid.configure({2.0f, 0.2f, 0.0f});
+  pid.reset();
+
+  tick();
+  const float fired = pid.compute(30.0f, 25.0f);
+
+  tick();
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, fired, pid.compute(std::nan(""), 25.0f));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, fired, pid.compute(30.0f, std::nan("")));
+}
+
+// setOutputLimit clamps its argument into [0, 100]: oversized, non-finite
+// and negative values all land on a sane boundary instead of corrupting
+// the drive clamp.
+static void test_output_limit_clamps() {
+  PidController pid;
+  pid.setOutputLimit(40.0f);
+  pid.configure({2.0f, 0.0f, 0.0f});
+  pid.reset();
+
+  tick();
+  // kp 2 * error 175 saturates immediately.
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 40.0f, pid.compute(200.0f, 25.0f));
+
+  pid.setOutputLimit(150.0f);
+  tick();
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, pid.compute(200.0f, 25.0f));
+
+  pid.setOutputLimit(std::nan(""));
+  tick();
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, pid.compute(200.0f, 25.0f));
+
+  pid.setOutputLimit(-5.0f);
+  tick();
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, pid.compute(200.0f, 25.0f));
+}
+
+// The saturated flag reports which end of the clamp the drive is pinned
+// against, and stays quiet when the drive is merely moving.
+static void test_terms_saturated_reports_pin_direction() {
+  PidController pid;
+  pid.setOutputLimit(40.0f);
+  pid.configure({2.0f, 0.0f, 0.0f});
+  pid.reset();
+
+  tick();
+  pid.compute(200.0f, 25.0f);
+  TEST_ASSERT_TRUE(pid.terms().saturated);  // pinned high, still asking for more
+
+  tick();
+  pid.compute(0.0f, 25.0f);
+  TEST_ASSERT_TRUE(pid.terms().saturated);  // pinned low, asking for less
+
+  pid.configure({0.2f, 0.0f, 0.0f});
+  tick();
+  pid.compute(30.0f, 25.0f);  // output 1.0: driving, but not pinned
+  TEST_ASSERT_FALSE(pid.terms().saturated);
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_flip_same_mode_does_not_reseed);
@@ -205,5 +272,8 @@ int main(int, char **) {
   RUN_TEST(test_ki_zero_wipe_is_library_fact);
   RUN_TEST(test_output_sum_hard_clamped);
   RUN_TEST(test_gate_boundary_holds_output);
+  RUN_TEST(test_nonfinite_input_holds_output);
+  RUN_TEST(test_output_limit_clamps);
+  RUN_TEST(test_terms_saturated_reports_pin_direction);
   return UNITY_END();
 }
