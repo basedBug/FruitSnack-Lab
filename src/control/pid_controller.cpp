@@ -7,6 +7,11 @@ PidController::PidController()
            QuickPID::pMode::pOnError, QuickPID::dMode::dOnMeas,
            QuickPID::iAwMode::iAwCondition, QuickPID::Action::direct) {
   pid_.SetOutputLimits(0.0f, 100.0f);
+  // The compute gate below equals the control-task period (50 ms). Task
+  // wakes are tick-quantized, so a wake can occasionally land just under
+  // the gate and Compute() skips that cycle: the output holds, the
+  // integrator misses one step and dTerm spans 100 ms once. Known-benign;
+  // only execution variance can push a wake below the gate.
   pid_.SetSampleTimeUs(50000);
   pid_.SetMode(QuickPID::Control::manual);
 }
@@ -14,6 +19,10 @@ PidController::PidController()
 void PidController::configure(const core::PidGains &gains) {
   pid_.SetTunings(gains.kp, gains.ki, gains.kd, QuickPID::pMode::pOnError,
                   QuickPID::dMode::dOnMeas, QuickPID::iAwMode::iAwCondition);
+  // QuickPID wipes the accumulated integrator when Ki == 0, and a bumpless
+  // transition seed would otherwise freeze as a permanent output bias with
+  // nothing left to adjust it. A zero ki therefore starts fresh.
+  if (gains.ki == 0.0f) reset();
 }
 
 void PidController::setOutputLimit(float percent) {
@@ -41,8 +50,13 @@ void PidController::reset() {
 
 float PidController::compute(float setpointC, float measurementC) {
   if (!std::isfinite(setpointC) || !std::isfinite(measurementC)) return output_;
+  // Seed first, then flip: the manual→automatic transition copies the live
+  // values into the PID state, so a (re)entry starts from the current process
+  // point instead of reset-era zeros, and dOnMeas sees a clean first cycle.
+  // Same-mode flips are no-ops in QuickPID, so flipping every cycle is free.
   setpoint_ = setpointC;
   input_ = measurementC;
+  setAutomatic(true);
   pid_.Compute();
   return output_;
 }

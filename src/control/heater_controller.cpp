@@ -64,9 +64,11 @@ void HeaterController::applySettings(const core::Settings &settings) {
   manualDutyPct_ = core::clampf(manualDutyPct_, 0.0f, 100.0f);
 
   thermistor_.setConfig(ntcConfigFromSettings(settings_));
+  // No pid reset here: the flip below arms the next automatic transition to
+  // re-seed the integrator from the live output, so a config write while
+  // holding temperature does not cost an integrator rebuild.
   pid_.configure(settings_.gains);
   pid_.setOutputLimit(settings_.outputLimitPct);
-  pid_.reset();
   pid_.setAutomatic(false);
 }
 
@@ -111,8 +113,10 @@ void HeaterController::handle(const core::Command &command) {
     case core::Command::Type::SetGains:
       settings_.gains = command.gains;
       core::sanitizeSettings(settings_);
+      // Bumpless retune: keep the live state and arm the next transition to
+      // re-seed from the current output. configure() only resets for a zero
+      // ki, where there is no integrator to keep.
       pid_.configure(settings_.gains);
-      pid_.reset();
       pid_.setAutomatic(false);
       break;
 
@@ -156,15 +160,16 @@ void HeaterController::update(uint32_t nowMs) {
     stopHeater();
     phase_ = core::Phase::Off;
   } else if (mode_ == core::Mode::Pid) {
-    pid_.setAutomatic(true);
+    // compute() owns the automatic side: it seeds the live point, flips
+    // (same-mode flips are no-ops) and runs Compute().
     outputPct_ = pid_.compute(setpointC_, reading_.temperatureC);
     outputPct_ = core::clampf(std::isfinite(outputPct_) ? outputPct_ : 0.0f,
                               0.0f, settings_.outputLimitPct);
     heater_.setDutyPercent(outputPct_);
     updatePhase(reading_.temperatureC, outputPct_);
   } else {
+    // Manual owns the flip-off; nothing computes in manual, so no reset.
     pid_.setAutomatic(false);
-    pid_.reset();
     outputPct_ = core::clampf(manualDutyPct_, 0.0f, 100.0f);
     heater_.setDutyPercent(outputPct_);
     updatePhase(reading_.temperatureC, outputPct_);
