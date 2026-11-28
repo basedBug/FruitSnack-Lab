@@ -39,7 +39,7 @@ With a 4.7 kΩ pull-up, room temperature sits near 3.15 V. The ESP32-S3 calibrat
 
 The `ntcPullupOhms` setting and `sensorOffsetC` calibration trim are available in the Advanced drawer and the `config set` console command. Changing the pull-up on a future board revision to 22 kΩ would keep room temperature inside the calibrated range.
 
-An open NTC and a cold NTC both rail the ADC with the 4.7 kΩ divider. The thermal-runaway supervisor is the software protection for that case; a hardware thermal fuse is still recommended.
+An open NTC and a cold NTC both rail the ADC with the 4.7 kΩ divider. The thermal-runaway supervisor is the software protection for that case.
 
 ## Heater output
 
@@ -47,7 +47,7 @@ An open NTC and a cold NTC both rail the ADC with the 4.7 kΩ divider. The therm
 - The pin is driven low before `ledcAttach`.
 - If LEDC attach fails, the output is permanently disabled and the state reports `pwm-failure`.
 - A 1 kHz PWM SSR must be PWM-rated; a zero-cross SSR needs time-proportioning instead.
-- Fit a gate pull-down and an independent thermal fuse in series with the heater.
+- Fit a gate pull-down on the heater MOSFET gate: it is the final protection, and every reset-based cutoff acts through it.
 
 ## WS2812 status LED
 
@@ -69,8 +69,8 @@ If an external 5 V WS2812 strip is used later, add a 330 Ω series resistor, a 1
 
 ## Safety limitations
 
-- Both firmware tasks are subscribed to the task watchdog (5 s, `CONFIG_ESP_TASK_WDT_TIMEOUT_S`). A hung control task used to leave the LEDC output at its last duty with no supervision at all; now the hang is bounded to about 5 s plus the reboot gap before the gate pull-down takes over. The status LED and a one-second stale warning precede the reset. A hardware fuse and gate pull-down remain the final protection.
-- The 4.7 kΩ divider cannot distinguish an open NTC from a cold NTC. The thermal-runaway supervisor covers this in PID and Manual modes, but it is not a substitute for a hardware thermal fuse.
+- Both firmware tasks are subscribed to the task watchdog (5 s, `CONFIG_ESP_TASK_WDT_TIMEOUT_S`). A hung control task used to leave the LEDC output at its last duty with no supervision at all; now the hang is bounded to about 5 s plus the reboot gap before the gate pull-down takes over. The status LED and a one-second stale warning precede the reset. The gate pull-down is the final protection.
+- The 4.7 kΩ divider cannot distinguish an open NTC from a cold NTC. The thermal-runaway supervisor covers this in PID and Manual modes; the gate pull-down is the final protection.
 - The setup AP is open and the API has no authentication. Run the device on a trusted network.
 
 Faults are announced on the console and the log ring (dashboard console, `GET /api/logs`) as they trip and clear. Runaway and PWM failure announce once and latch until reboot; overtemp announces its trip and, later, its clear around the 5 °C hysteresis; sensor faults announce each transition. Because the sensor-fault kind is recomputed every cycle, one failing sensor can swap directly between short, open and range — the log then names the new fault without a clearing line for the old one.
