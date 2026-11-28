@@ -46,6 +46,8 @@ The telemetry ring is a fixed 1200-sample buffer (300 s at 4 Hz). A short `portM
 
 The heater pin is driven low before LEDC attach. The initial mode is always `off`.
 
+If the stored network stays unreachable for the first 60 seconds after boot, the WiFi service takes over with the setup AP so the controller stays usable; `wifi reconnect` or new credentials tear it down and retry.
+
 ## Control cycle
 
 1. Drain command queue.

@@ -480,8 +480,8 @@ class Simulator {
         firmware: 'FruitSnack',
         version: '2.0.0',
         chip: 'ESP32-S3',
-        sdk: 'v5.5.4',
-        core: '3.3.8',
+        sdk: 'v5.5.6',
+        core: '3.3.13',
       },
       memory: {
         heapSize: 327_680,

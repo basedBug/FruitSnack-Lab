@@ -79,7 +79,7 @@ The WiFi password is never returned. `pid` holds the persisted gains; `GET /api/
 | `POST /api/manual` | `{"duty": 50}` | 0–100 % |
 | `POST /api/pid` | `{"kp": 8, "ki": 0.2, "kd": 40, "persist": false}` | Applies gains live; `persist: true` also writes them to NVS |
 | `POST /api/console` | `{"command": "status"}` | Returns `{"ok":true,"text":"..."}` |
-| `POST /api/reboot` | `{}` | Switches the heater off first, then restarts |
+| `POST /api/reboot` | `{}` | Restarts the controller after a 400 ms grace so the reply can flush; the reset itself cuts the heater via the gate pull-down |
 
 Errors use the HTTP status and `{"ok":false,"error":"..."}`.
 
@@ -110,7 +110,7 @@ At most 60 lines are returned.
 ```json
 {
   "uptime": 228900,
-  "device": { "firmware": "FruitSnack", "version": "2.0.0", "chip": "ESP32-S3", "sdk": "5.5.4", "core": "3.3.8" },
+  "device": { "firmware": "FruitSnack", "version": "2.0.0", "chip": "ESP32-S3", "sdk": "v5.5.6", "core": "3.3.13" },
   "memory": { "heapSize": 327680, "freeHeap": 181574, "minFreeHeap": 170048, "psramSize": 2097152 },
   "storage": { "flashSize": 8388608, "dashboard": true, "littlefsTotal": 2031616, "littlefsUsed": 292377 },
   "network": { "wifi": "connected", "rssi": -52, "ip": "192.168.1.42", "hostname": "fruitsnack" }
