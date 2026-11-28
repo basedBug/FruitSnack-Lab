@@ -556,6 +556,17 @@ class Simulator {
     }
   }
 
+  save(): void {
+    this.savedKp = this.kp;
+    this.savedKi = this.ki;
+    this.savedKd = this.kd;
+    this.addLog('info', 'settings saved');
+  }
+
+  clearTelemetry(): void {
+    this.samples = [];
+  }
+
   patchConfig(patch: ConfigPatch): void {
     if (typeof patch.control?.setpoint === 'number') this.setpoint = patch.control.setpoint;
     if (typeof patch.control?.maxTemperature === 'number') this.maxTemperature = patch.control.maxTemperature;
@@ -782,8 +793,19 @@ async function handleApi(
   json(res, 404, { error: 'not found' });
 }
 
+// Mirrors the firmware console (src/app/command_router.cpp) reply vocabulary.
 function consoleReply(command: string, sim: Simulator): { ok: boolean; text: string } {
-  if (command === 'status') {
+  const args = command.trim().split(/\s+/).filter(Boolean);
+  const cmd = args[0] ?? '';
+  const ok = (text: string): { ok: boolean; text: string } => ({ ok: true, text });
+  const fail = (text: string): { ok: boolean; text: string } => ({ ok: false, text });
+  const num = (text: string | undefined): number | null => {
+    if (text === undefined) return null;
+    const value = Number(text);
+    return Number.isFinite(value) ? value : null;
+  };
+
+  if (cmd === 'status') {
     const state = sim.state();
     const temp = state.sensor.temperature === null ? '--' : round(state.sensor.temperature, 1).toFixed(1);
     return {
@@ -794,29 +816,134 @@ function consoleReply(command: string, sim: Simulator): { ok: boolean; text: str
         `fault=${state.control.fault} wifi=${state.system.wifi}`,
     };
   }
-  if (command === 'help') {
+  if (cmd === 'help') {
     return {
       ok: true,
-      text: 'commands: status, info, help, wifi status, pid, setpoint <C>, mode <off|pid|manual>',
+      text:
+        'commands: status, sensor, info, help, wifi status, set <C> | sp <C>, ' +
+        'mode off|pid|manual, manual <pct> | duty <pct>, pid [kp ki kd], ' +
+        'config [set <key> <value>], graph [n], clear, save, reboot',
     };
   }
-  if (command === 'info') {
+  if (cmd === 'info') {
     return {
       ok: true,
       text: 'FruitSnack 2.0.0 · ESP32-S3 · heap 178 KiB · wifi connected · 192.168.1.42',
     };
   }
-  if (command.startsWith('wifi')) {
+  if (cmd === 'wifi') {
     return { ok: true, text: 'wifi connected · ssid=workshop · rssi=-54 dBm · ip=192.168.1.42' };
   }
-  if (command.startsWith('setpoint')) {
-    const value = Number(command.split(/\s+/)[1]);
-    if (Number.isFinite(value)) return { ok: true, text: `setpoint = ${round(value, 1)} °C` };
+  if (cmd === 'set' || cmd === 'sp') {
+    if (args.length < 2) return fail('usage: set <celsius>');
+    const value = num(args[1]);
+    if (value === null) return fail('invalid temperature');
+    return ok(`setpoint = ${sim.setSetpoint(value).toFixed(2)} C`);
   }
-  if (command === 'reboot') {
-    return { ok: true, text: 'rebooting' };
+  if (cmd === 'mode') {
+    if (args.length < 2) return fail('usage: mode off|pid|manual');
+    const mode = args[1];
+    if (mode !== 'off' && mode !== 'pid' && mode !== 'manual') return fail('unknown mode');
+    if (mode !== 'off' && sim.fault !== 'none') return fail(`mode refused: ${sim.fault}`);
+    if (mode !== 'off' && !sim.pwmReady) return fail('mode refused: pwm output is not ready');
+    sim.setMode(mode);
+    return ok(`mode = ${mode}`);
   }
-  return { ok: false, text: `unknown command: ${command}` };
+  if (cmd === 'manual' || cmd === 'duty') {
+    if (args.length < 2) return fail('usage: manual <0..100>');
+    const value = num(args[1]);
+    if (value === null) return fail('invalid duty');
+    return ok(`manual duty = ${sim.setManual(value).toFixed(1)} %`);
+  }
+  if (cmd === 'pid') {
+    const saved = sim.config().pid;
+    if (args.length === 1) {
+      return ok(`kp=${saved.kp.toFixed(4)} ki=${saved.ki.toFixed(4)} kd=${saved.kd.toFixed(4)}`);
+    }
+    if (args.length < 4) return fail('usage: pid <kp> <ki> <kd>');
+    const kp = num(args[1]);
+    const ki = num(args[2]);
+    const kd = num(args[3]);
+    if (kp === null || ki === null || kd === null || kp < 0 || ki < 0 || kd < 0) {
+      return fail('invalid gains');
+    }
+    sim.setPid(kp, ki, kd);
+    return ok('pid gains applied (not saved)');
+  }
+  if (cmd === 'config') {
+    if (args.length === 1) {
+      const config = sim.config();
+      return ok(
+        `hostname=${config.hostname} wifiSsid=${config.wifi.ssid} ` +
+          `setpoint=${config.control.setpoint.toFixed(2)} max=${config.control.maxTemperature.toFixed(2)} ` +
+          `limit=${config.control.outputLimit.toFixed(1)}\n` +
+          `offset=${config.sensor.offset.toFixed(2)} pullup=${config.sensor.pullupOhms.toFixed(0)} ` +
+          `kp=${config.pid.kp.toFixed(4)} ki=${config.pid.ki.toFixed(4)} kd=${config.pid.kd.toFixed(4)}`,
+      );
+    }
+    if (args.length < 4 || args[1] !== 'set') return fail('usage: config set <key> <value>');
+    const key = args[2].toLowerCase();
+    const value = args[3];
+    if (key === 'kp' || key === 'ki' || key === 'kd') {
+      return fail("use 'pid <kp> <ki> <kd>' and 'save' to change gains");
+    }
+    if (key === 'hostname') {
+      sim.patchConfig({ hostname: value });
+    } else {
+      const numeric = num(value);
+      if (numeric === null) return fail('invalid number');
+      if (key === 'setpoint') sim.patchConfig({ control: { setpoint: numeric } });
+      else if (key === 'max') sim.patchConfig({ control: { maxTemperature: numeric } });
+      else if (key === 'limit') sim.patchConfig({ control: { outputLimit: numeric } });
+      else if (key === 'offset') sim.patchConfig({ sensor: { offset: numeric } });
+      else if (key === 'pullup') sim.patchConfig({ sensor: { pullupOhms: numeric } });
+      else return fail('unknown config key');
+    }
+    return ok('config updated');
+  }
+  if (cmd === 'sensor') {
+    const state = sim.state();
+    const temp = (value: number | null) => (value === null ? '--' : value.toFixed(2));
+    return ok(
+      `status=${state.sensor.status} temp=${temp(state.sensor.temperature)} ` +
+        `raw=${temp(state.sensor.temperatureRaw)} adc=${state.sensor.adcMv.toFixed(0)} mV ` +
+        `counts=${state.sensor.adcCounts} ` +
+        `resistance=${state.sensor.resistance === null ? '--' : state.sensor.resistance.toFixed(0)} ohm\n` +
+        `fault=${state.control.fault} pwm=${state.control.pwmReady ? 'ready' : 'detached'}`,
+    );
+  }
+  if (cmd === 'graph') {
+    let limit = 20;
+    if (args.length >= 2) {
+      const value = num(args[1]);
+      if (value !== null && value > 0) limit = value;
+    }
+    limit = Math.min(limit, 60);
+    const samples = sim.telemetry(0, limit);
+    if (samples.length === 0) return ok('no samples');
+    return ok(
+      samples
+        .map(
+          (sample) =>
+            `${sample.t},${sample.temp === null ? '--' : sample.temp.toFixed(2)},` +
+            `${sample.sp.toFixed(2)},${sample.out.toFixed(1)}`,
+        )
+        .join('\n'),
+    );
+  }
+  if (cmd === 'clear') {
+    sim.clearTelemetry();
+    return ok('telemetry cleared');
+  }
+  if (cmd === 'save') {
+    sim.save();
+    return ok('settings saved');
+  }
+  if (cmd === 'reboot') {
+    sim.reboot();
+    return ok('rebooting');
+  }
+  return fail(`unknown command: ${command}`);
 }
 
 const MOCK_STYLE = `
