@@ -1,0 +1,25 @@
+// Host shadow for src/platform/wifi_service.h. api.cpp reads four facts
+// from the service; the shadow serves them from settable globals. The real
+// service's state machine (retry backoff, AP fallback, mDNS) is deliberately
+// not mirrored: it is firmware-only behavior.
+#pragma once
+
+#include <Arduino.h>
+
+#include "core/types.h"
+
+inline core::WifiState g_mockWifiState = core::WifiState::Disconnected;
+inline int32_t g_mockWifiRssi = 0;
+inline const char *g_mockWifiIp = "";
+inline const char *g_mockWifiHostname = "";
+
+class WifiService {
+ public:
+  WifiService() = default;
+
+  core::WifiState state() const { return g_mockWifiState; }
+  String ipAddress() const { return String(g_mockWifiIp); }
+  String hostname() const { return String(g_mockWifiHostname); }
+  String ssid() const { return String(""); }
+  int32_t rssi() const { return g_mockWifiRssi; }
+};

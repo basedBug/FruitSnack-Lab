@@ -109,7 +109,7 @@ python tools/check_secrets.py
 
 Routine checks build only the default `esp32s3_n8r2` environment. Build `esp32s3_n16r8` only when flashing that board (see [Build and flash](#build-and-flash)).
 
-The native environment tests the control core (thermistor conversion/filtering, safety and thermal-runaway latches, telemetry ring behavior, settings validation and UART frame bytes), the status-LED policy against a host NeoPixel stub, and the PID transition semantics against the real QuickPID library. It has no Arduino dependency.
+The native environment tests the control core (thermistor conversion/filtering, safety and thermal-runaway latches, telemetry ring behavior, settings validation and UART frame bytes), the heater controller end-to-end against platform driver mocks, the JSON contracts of the REST API, the status-LED policy against a host NeoPixel stub, and the PID transition semantics against the real QuickPID library. Only the hardware drivers are mocked; everything above them is the firmware's own code.
 
 On Windows the native compiler must be on `PATH`; the MSYS2 UCRT64 toolchain is known to work:
 

@@ -30,6 +30,11 @@ void HeaterController::begin(const core::Settings &settings, uint8_t ntcPin,
   phase_ = core::Phase::Off;
   fault_ = core::FaultReason::None;
   safety_.reset();
+  // begin() promises a fresh controller: carry nothing over from a previous
+  // session. (The firmware calls this once at boot, but the host suite pins
+  // the reset semantics too.)
+  stateSeq_ = 0;
+  telemetry_.clear();
 
   thermistor_.setConfig(ntcConfigFromSettings(settings_));
   adc_.begin(ntcPin);
