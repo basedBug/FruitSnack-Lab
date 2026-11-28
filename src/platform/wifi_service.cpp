@@ -28,8 +28,12 @@ void WifiService::begin(const core::Settings &settings) {
   WiFi.setAutoReconnect(false);
 
   if (ssid_.isEmpty()) {
+    bootResolved_ = true;
     startAp();
   } else {
+    // Boot-only fallback: if the stored network is unreachable for the
+    // first minute, take over with the setup AP so the device stays usable.
+    bootFallbackAtMs_ = millis() + WIFI_FALLBACK_AP_AFTER_MS;
     startSta();
   }
 }
@@ -108,6 +112,7 @@ void WifiService::loop(uint32_t nowMs) {
 
   const wl_status_t status = WiFi.status();
   if (status == WL_CONNECTED) {
+    bootResolved_ = true;
     if (!linkUp_) {
       linkUp_ = true;
       connecting_ = false;
@@ -118,6 +123,17 @@ void WifiService::loop(uint32_t nowMs) {
                    static_cast<int>(WiFi.RSSI()));
       startMdns();
     }
+    return;
+  }
+
+  if (!bootResolved_ && nowMs >= bootFallbackAtMs_) {
+    // One-shot boot fallback. A mid-session link loss never lands here:
+    // bootResolved_ is already true by then, so it keeps the plain retry
+    // loop below.
+    bootResolved_ = true;
+    gLogger.warn("wifi: no connection within %u s, starting setup AP",
+                 static_cast<unsigned>(WIFI_FALLBACK_AP_AFTER_MS / 1000));
+    startAp();
     return;
   }
 
@@ -151,7 +167,9 @@ void WifiService::loop(uint32_t nowMs) {
 }
 
 void WifiService::reconnectNow() {
-  if (!started_ || apMode_ || ssid_.isEmpty()) return;
+  // apMode_ no longer implies "no credentials stored": it also covers the
+  // boot fallback takeover. A reconnect must tear that AP down and retry.
+  if (!started_ || ssid_.isEmpty()) return;
   gLogger.info("wifi: reconnect requested");
   linkUp_ = false;
   connecting_ = false;

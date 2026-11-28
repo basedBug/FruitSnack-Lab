@@ -43,7 +43,9 @@ class WifiService {
   bool connecting_ = false;
   bool mdnsStarted_ = false;
   volatile bool reconnectRequested_ = false;
+  bool bootResolved_ = false;
   uint32_t attemptMs_ = 0;
   uint32_t retryAtMs_ = 0;
+  uint32_t bootFallbackAtMs_ = 0;
   uint32_t backoffMs_ = WIFI_RETRY_INTERVAL_MS;
 };

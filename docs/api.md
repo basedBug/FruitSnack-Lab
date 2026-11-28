@@ -46,7 +46,7 @@ Base URL: `http://<device>/`. All request and response bodies are JSON. There is
 }
 ```
 
-`control.output` is the heater drive in percent. The raw LEDC count exists only in the UART telemetry frames (see [uart.md](uart.md)). All timestamps (`uptime`, `t`, `ts`) are milliseconds since boot. `control.mode` is the control mode you selected; `control.phase` is the thermal state derived from it. `sensor.temperature` includes the `sensor.offset` trim; `sensor.temperatureRaw` is the batch median before it. `sensor.status` is one of `ok`, `below-range`, `short`, `open`, `range`; the last three are faults, and `below-range` is a valid reading railed at the top of the ADC range. `control.fault` is one of `none`, `sensor-short`, `sensor-open`, `sensor-range`, `overtemp`, `runaway`, `pwm-failure`.
+`control.output` is the heater drive in percent. The raw LEDC count exists only in the UART telemetry frames (see [uart.md](uart.md)). All timestamps (`uptime`, `t`, `ts`) are milliseconds since boot. `control.mode` is the control mode you selected; `control.phase` is the thermal state derived from it. `sensor.temperature` includes the `sensor.offset` trim; `sensor.temperatureRaw` is the batch median before it. `sensor.status` is one of `ok`, `below-range`, `short`, `open`, `range`; the last three are faults, and `below-range` is a valid reading railed at the top of the ADC range. `control.fault` is one of `none`, `sensor-short`, `sensor-open`, `sensor-range`, `overtemp`, `runaway`, `pwm-failure`. `system.wifi` is one of `connected`, `connecting`, `disconnected`, `ap`; `ap` means the setup AP is being served - no credentials are stored, or the stored network was unreachable for the first 60 seconds after boot.
 
 ## Config
 

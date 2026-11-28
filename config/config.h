@@ -49,6 +49,12 @@
 #define WIFI_CONNECT_TIMEOUT_MS 20000
 #define WIFI_RETRY_INTERVAL_MS 5000
 #define WIFI_MAX_RETRY_MS 60000
+
+// Boot-only fallback: if the stored network is unreachable this long after
+// boot, the controller takes over with the setup AP so it stays usable.
+#ifndef WIFI_FALLBACK_AP_AFTER_MS
+#define WIFI_FALLBACK_AP_AFTER_MS 60000
+#endif
 #define HTTP_PORT 80
 
 // Storage and logs.
