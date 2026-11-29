@@ -62,15 +62,15 @@ static void test_telemetry_copy_since_window() {
 static void test_uart_ascii_frame_is_byte_exact() {
   char out[80];
   const size_t length = core::formatAsciiTelemetry(out, sizeof(out), 1234, 100.0f,
-                                                   150.0f, 42.0f);
-  TEST_ASSERT_EQUAL_STRING("1234,100.00,150.00,42\n", out);
-  TEST_ASSERT_EQUAL_UINT32(22, length);
+                                                   150.0f, 73.17f);
+  TEST_ASSERT_EQUAL_STRING("1234,100.00,150.00,73.17\n", out);
+  TEST_ASSERT_EQUAL_UINT32(25, length);
 }
 
 static void test_uart_binary_frame_is_byte_exact() {
   uint8_t out[32];
   const size_t length = core::formatBinaryTelemetry(out, sizeof(out), 123000,
-                                                    100.0f, 150.0f, 42.0f);
+                                                    100.0f, 150.0f, 73.17f);
   TEST_ASSERT_EQUAL_UINT32(core::kBinaryTelemetrySize, length);
   TEST_ASSERT_EQUAL_UINT8(0xAA, out[0]);
   TEST_ASSERT_EQUAL_UINT8(0x55, out[1]);
@@ -80,7 +80,7 @@ static void test_uart_binary_frame_is_byte_exact() {
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 123.0f, values[0]);
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 100.0f, values[1]);
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 150.0f, values[2]);
-  TEST_ASSERT_FLOAT_WITHIN(0.001f, 42.0f, values[3]);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 73.17f, values[3]);
 }
 
 int main(int, char **) {

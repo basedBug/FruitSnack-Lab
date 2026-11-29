@@ -75,7 +75,7 @@ void UartService::sendTelemetry(const core::State &state) {
     uint8_t packet[core::kBinaryTelemetrySize];
     const size_t length = core::formatBinaryTelemetry(
         packet, sizeof(packet), state.uptimeMs, state.temperatureC,
-        state.setpointC, state.duty);
+        state.setpointC, state.outputPct);
     if (length > 0 && uart_->availableForWrite() >= static_cast<int>(length)) {
       uart_->write(packet, length);
     }
@@ -85,7 +85,7 @@ void UartService::sendTelemetry(const core::State &state) {
   char line[80];
   const size_t length = core::formatAsciiTelemetry(
       line, sizeof(line), state.uptimeMs, state.temperatureC, state.setpointC,
-      state.duty);
+      state.outputPct);
   if (length > 0 && uart_->availableForWrite() >= static_cast<int>(length)) {
     uart_->write(reinterpret_cast<const uint8_t *>(line), length);
   }

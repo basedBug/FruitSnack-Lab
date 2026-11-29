@@ -24,7 +24,6 @@ void HeaterController::begin(const core::Settings &settings, uint8_t ntcPin,
   setpointC_ = settings_.setpointC;
   manualDutyPct_ = 0.0f;
   outputPct_ = 0.0f;
-  dutyCount_ = 0.0f;
   heaterOn_ = false;
   mode_ = core::Mode::Off;
   phase_ = core::Phase::Off;
@@ -212,8 +211,7 @@ void HeaterController::update(uint32_t nowMs) {
     updatePhase(reading_.temperatureC, outputPct_);
   }
 
-  dutyCount_ = static_cast<float>(heater_.dutyCount());
-  heaterOn_ = heater_.dutyCount() > 0;
+  heaterOn_ = heater_.isActive();
   ++stateSeq_;
 
   pushTelemetry(nowMs);
@@ -258,7 +256,6 @@ void HeaterController::pushTelemetry(uint32_t nowMs) {
   sample.temperatureC = reading_.temperatureC;
   sample.setpointC = setpointC_;
   sample.outputPct = outputPct_;
-  sample.duty = static_cast<float>(heater_.dutyCount());
 
   portENTER_CRITICAL(&telemetryMux_);
   telemetry_.push(sample);
@@ -276,7 +273,6 @@ core::State HeaterController::state(uint32_t nowMs) {
   state.temperatureC = reading_.temperatureC;
   state.temperatureRawC = reading_.rawTemperatureC;
   state.outputPct = outputPct_;
-  state.duty = dutyCount_;
   state.heaterOn = heaterOn_;
   state.pwmReady = pwmReady_;
   state.maxTemperatureC = settings_.maxTemperatureC;

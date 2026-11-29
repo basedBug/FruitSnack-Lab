@@ -49,7 +49,6 @@ class HeaterController {
   float setpointC_ = 0.0f;
   float manualDutyPct_ = 0.0f;
   float outputPct_ = 0.0f;
-  float dutyCount_ = 0.0f;
   bool heaterOn_ = false;
   bool pwmReady_ = false;
 

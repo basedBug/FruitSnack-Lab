@@ -45,5 +45,5 @@ class HeaterPwm {
 
   bool ready() const { return g_mockHeater.ready; }
 
-  uint32_t dutyCount() const { return g_mockHeater.ready ? g_mockHeater.count : 0; }
+  bool isActive() const { return g_mockHeater.ready && g_mockHeater.count > 0; }
 };

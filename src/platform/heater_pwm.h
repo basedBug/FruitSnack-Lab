@@ -9,7 +9,10 @@ class HeaterPwm {
   void setDutyPercent(float percent);
   void off();
   bool ready() const { return ready_; }
-  uint32_t dutyCount() const { return ready_ ? count_ : 0; }
+  /// True when the LEDC is attached and the rounded count is nonzero - i.e.
+  /// the gate is actually being driven this period. The count itself stays
+  /// inside the driver; no contract exposes it.
+  bool isActive() const { return ready_ && count_ > 0; }
 
  private:
   uint32_t toCount(float percent) const;

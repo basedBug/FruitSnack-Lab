@@ -23,7 +23,7 @@ USB-Serial/JTAG port. The firmware prints one line every 100 ms at 921600 baud:
 | `ms` | `millis()` since boot, not wall-clock time |
 | `temp_c` | filtered hotend temperature in °C |
 | `setpoint_c` | target temperature in °C |
-| `duty` | raw LEDC duty, 0–255 |
+| `duty` | commanded heater output in percent, 0–100 |
 
 Log lines from the console share the same UART. The reader ignores anything
 that is not exactly four comma-separated numbers, so those lines are harmless.
@@ -53,8 +53,8 @@ On exit (Ctrl+C or `Duration`), the script closes the port and writes:
 - `<name>.mat` — table `T` plus metadata: port, baud, start time, sample
   count, nominal sample period, and the duty units
 
-`duty / 255` is the 0–1 actuator input for system identification. The firmware
-also exposes `outputPct` in `/api/state` if you prefer percent.
+`duty / 100` is the 0–1 actuator input for system identification. The
+firmware reports the same value as `control.output` in `/api/state`.
 
 The logger sends ETX (`0x03`) when it opens the port, so it always returns a
 firmware left in binary mode by a Simulink run to the normal ASCII stream.

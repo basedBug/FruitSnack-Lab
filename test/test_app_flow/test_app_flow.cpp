@@ -159,7 +159,6 @@ static void test_control_flow_applies_commands() {
   TEST_ASSERT_EQUAL_FLOAT(210.0f, state.setpointC);
   TEST_ASSERT_GREATER_THAN_FLOAT(99.0f, state.outputPct);
   TEST_ASSERT_TRUE(state.heaterOn);
-  TEST_ASSERT_EQUAL_UINT32(255, state.duty);
 }
 
 static void test_factory_gains_drive_nothing() {
@@ -174,7 +173,6 @@ static void test_factory_gains_drive_nothing() {
   TEST_ASSERT_EQUAL_FLOAT(210.0f, state.setpointC);
   TEST_ASSERT_EQUAL_FLOAT(0.0f, state.outputPct);
   TEST_ASSERT_FALSE(state.heaterOn);
-  TEST_ASSERT_EQUAL_UINT32(0, state.duty);
 }
 
 static void test_snapshot_reports_diagnostics() {

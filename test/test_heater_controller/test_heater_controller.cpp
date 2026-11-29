@@ -575,7 +575,6 @@ static void test_state_snapshot_all_fields() {
   TEST_ASSERT_FLOAT_WITHIN(1.0f, 150.0f, state.temperatureC);
   TEST_ASSERT_FLOAT_WITHIN(1.0f, 150.0f, state.temperatureRawC);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, state.outputPct);
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, 255.0f, state.duty);
   TEST_ASSERT_TRUE(state.heaterOn);
   TEST_ASSERT_TRUE(state.pwmReady);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 250.0f, state.maxTemperatureC);

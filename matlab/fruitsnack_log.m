@@ -98,7 +98,7 @@ ax2 = nexttile(tl);
 hold(ax2, 'on');
 grid(ax2, 'on');
 hDuty = plot(ax2, NaN, NaN, 'LineWidth', 1.2);
-ylabel(ax2, 'Duty (0-255)');
+ylabel(ax2, 'Duty (%)');
 xlabel(ax2, 'Time (s)');
 
 linkaxes([ax1 ax2], 'x');
@@ -225,7 +225,7 @@ end
             'started', startedAt, ...
             'samples', n, ...
             'sample_period_ms', 100, ...
-            'duty_units', 'raw LEDC 0-255', ...
+            'duty_units', 'percent 0-100', ...
             'time_units', 'seconds since first sample');
 
         writetable(T, csvPath);

@@ -40,7 +40,6 @@ core::State benchState() {
   state.temperatureC = 187.5f;
   state.temperatureRawC = 186.25f;
   state.outputPct = 73.2f;
-  state.duty = 187.0f;  // UART-only: must not appear in the JSON.
   state.heaterOn = true;
   state.pwmReady = true;
   state.maxTemperatureC = 250.0f;

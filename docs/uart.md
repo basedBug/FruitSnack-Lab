@@ -9,7 +9,7 @@ UART1 is on GPIO43 (TX) / GPIO44 (RX), 921600 baud, 8N1.
 Every 100 ms:
 
 ```text
-184250,203.84,205.00,79
+184250,203.84,205.00,73.17
 ```
 
 | Column | Meaning |
@@ -17,7 +17,7 @@ Every 100 ms:
 | `ms` | `millis()` since boot |
 | `temp_c` | filtered hotend temperature |
 | `setpoint_c` | target temperature |
-| `duty` | raw LEDC count, 0–255 |
+| `duty` | commanded heater output in percent (0–100), the same value as `control.output` in the REST state |
 
 Lines are emitted only when the console input line is empty. Console logs share the same UART; the MATLAB reader ignores anything that is not exactly four comma-separated numbers.
 
@@ -32,7 +32,7 @@ Each frame is 18 bytes:
 float32 uptime_seconds
 float32 temperature_c
 float32 setpoint_c
-float32 duty
+float32 duty (percent, 0-100)
 ```
 
 The floats are little-endian, matching the ESP32-S3 and the MATLAB/Simulink `typecast` readers. While binary mode is active, firmware log text is suppressed on the UART so it cannot corrupt frames. The console ignores all other input until `ETX`.

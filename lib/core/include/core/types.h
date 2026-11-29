@@ -105,9 +105,6 @@ struct State {
   float temperatureC = 0.0f;
   float temperatureRawC = 0.0f;
   float outputPct = 0.0f;
-  /// Raw LEDC count (0-255). Exposed on the UART telemetry frames only;
-  /// the REST API reports the drive level as `output` percent.
-  float duty = 0.0f;
   bool heaterOn = false;
   bool pwmReady = false;
   float maxTemperatureC = kDefaultMaxTemperatureC;
@@ -123,8 +120,6 @@ struct Sample {
   float temperatureC = 0.0f;
   float setpointC = 0.0f;
   float outputPct = 0.0f;
-  /// Raw LEDC count, kept for the UART telemetry frames only.
-  float duty = 0.0f;
 };
 
 inline const char *modeName(Mode mode) {

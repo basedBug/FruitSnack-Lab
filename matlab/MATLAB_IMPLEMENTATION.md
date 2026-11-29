@@ -27,7 +27,7 @@ The firmware emits one line every 100 ms at **921600 baud**:
 | `ms` | `millis()` since boot, not wall-clock time |
 | `temp_c` | filtered hotend temperature in °C |
 | `setpoint_c` | target temperature in °C |
-| `duty` | raw LEDC value, 0–255 |
+| `duty` | commanded heater output in percent, 0–100 |
 
 The stream is read-only and always on. Setpoints, mode changes, and manual
 duty are applied from the web cockpit or REST API; they are **not** sent over
@@ -74,7 +74,7 @@ When the run ends (duration reached or Ctrl+C), the logger writes:
   struct (port, baud, start time, sample count, sample period, duty units)
 
 The plot has two stacked panels sharing one time axis: temperature and
-setpoint on top, duty (raw 0-255) below. For system identification, use `T.duty / 255` as the 0–1 actuator
+setpoint on top, duty (percent, 0-100) below. For system identification, use `T.duty / 100` as the 0–1 actuator
 input and `T.temp_c` as the output.
 
 ## `fruitsnack_log.m`
@@ -180,7 +180,7 @@ ax2 = nexttile(tl);
 hold(ax2, 'on');
 grid(ax2, 'on');
 hDuty = plot(ax2, NaN, NaN, 'LineWidth', 1.2);
-ylabel(ax2, 'Duty (0-255)');
+ylabel(ax2, 'Duty (%)');
 xlabel(ax2, 'Time (s)');
 
 linkaxes([ax1 ax2], 'x');
@@ -307,7 +307,7 @@ end
             'started', startedAt, ...
             'samples', n, ...
             'sample_period_ms', 100, ...
-            'duty_units', 'raw LEDC 0-255', ...
+            'duty_units', 'percent 0-100', ...
             'time_units', 'seconds since first sample');
 
         writetable(T, csvPath);

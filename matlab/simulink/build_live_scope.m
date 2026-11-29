@@ -184,7 +184,7 @@ setIf([mdl '/Duty'], {'OpenAtSimulationStart'}, 'on');
 % to Manual.  The initial limits show the full expected range, then Auto fits
 % the arriving data without pressing Scale Y-axis Limits.
 configureScope([mdl '/Temperature'], [0 300], 'Temperature (C)', 'Hotend temperature');
-configureScope([mdl '/Duty'], [0 255], 'Duty (0-255)', 'Heater duty');
+configureScope([mdl '/Duty'], [0 100], 'Duty (%)', 'Heater output');
 
 set_param(mdl, 'Solver', 'FixedStepDiscrete');
 set_param(mdl, 'FixedStep', num2str(dt));
