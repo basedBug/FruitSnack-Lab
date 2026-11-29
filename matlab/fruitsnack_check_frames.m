@@ -29,7 +29,11 @@ src = FruitSnackSerialSource();
 src.Port = path;
 src.Source = 'file';
 
-% One row per frame: uptime is strictly increasing, so keeping only rows
+% The source consumes the capture in 64-byte steps and reports only the
+% newest complete frame per step (about 3.5 frames per step at 18 bytes).
+% This checker therefore observes one frame per step, not every frame;
+% the source's own progress output ("40 frames, t=...") confirms the
+% frames in between. Uptime is strictly increasing, so keeping only rows
 % whose uptime advances filters out the hold-last-sample repeats.
 frames = zeros(0, 4);
 lastUptime = -Inf;
@@ -49,19 +53,16 @@ for k = 1:5000
             break;  % end of capture drained
         end
     end
-    if numel(frames) >= 1800 && emptySteps >= 200
-        break;
-    end
 end
 
 release(src);
 
 n = size(frames, 1);
-fprintf('fruitsnack_check_frames: parsed %d frames from %s\n', n, path);
+fprintf('fruitsnack_check_frames: %d step samples from %s\n', n, path);
 
-if n < 1700
+if n < 400
     error('fruitsnack_check_frames:tooFew', ...
-        'Only %d frames parsed - expected >= 1700. The scanner did not recover from the torn frame.', n);
+        'Only %d step samples - expected >= 400 (one per 64-byte step).', n);
 end
 
 % The capture tears one frame at ~3.0 s; frames must continue past it.

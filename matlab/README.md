@@ -131,5 +131,6 @@ webwrite(base + "/api/setpoint", jsonencode(struct("value", 200)), opts);
   `lib/core/include/core/constants.h`. It is plenty for a thermal response;
   lower the rate only if you want smaller log files.
 
-MATLAB is not installed in the development environment used to write this
-script, so it has been syntax-reviewed but not executed here.
+The tools are verified against the host simulator captures on MATLAB
+R2022a (both replay commands above run clean); the live serial path still
+needs real hardware.

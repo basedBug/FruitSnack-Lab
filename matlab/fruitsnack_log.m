@@ -231,6 +231,17 @@ if n > 0 && ishghandle(hPV)
     drawnow;
 end
 
+% Save and close while this workspace is still alive. On a normal exit the
+% onCleanup task runs during workspace teardown, after MATLAB has already
+% destroyed the locals finish() reads - the explicit call makes every
+% normal-exit path (end of file, Duration, closed figure) save the
+% recording. The clear then fires the guard-only second run immediately
+% (saved is set, so it returns at once) and deregisters the object, so
+% teardown has nothing left to call. Ctrl+C during the loop still unwinds
+% through onCleanup with the workspace alive and saves the same way.
+finish();
+clear cleanupObj;
+
     function finish()
         if saved
             return;

@@ -164,11 +164,25 @@ classdef FruitSnackSerialSource < matlab.System
                 payload = obj.Buffer(3:18);
                 values = typecast(payload, "single");
                 out = double(values(:));
+                obj.Buffer(1:18) = [];
+
+                % Resync after a torn packet can assemble a false frame
+                % from a stray 0xAA 0x55 plus the neighboring bytes. Accept
+                % only physically possible payloads (uptime is millis()/1000,
+                % temperature and setpoint stay inside the firmware sensor
+                % range, duty is 0-100), so a glitch shows up as a held
+                % sample or a gap on the scope instead of a spike.
+                if ~all(isfinite(out)) || out(1) < 0 || out(1) > 4.3e7 || ...
+                        out(2) < -50 || out(2) > 450 || ...
+                        out(3) < 0 || out(3) > 450 || ...
+                        out(4) < 0 || out(4) > 100
+                    continue;
+                end
+
                 obj.LastOutput = out;
                 obj.FrameCount = obj.FrameCount + 1;
                 obj.LastFrameTic = tic;
                 parsed = true;
-                obj.Buffer(1:18) = [];
 
                 if obj.FrameCount == 1
                     fprintf(['FruitSnackSerialSource: first frame: ' ...

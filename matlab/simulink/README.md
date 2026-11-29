@@ -53,8 +53,11 @@ The firmware then sends one 18-byte frame every 100 ms:
 
 All floats are little-endian. The receiver scans for the header, so a partial
 first frame or a dropped byte is discarded rather than permanently shifting the
-stream. ETX (`0x03`) is sent when the simulation stops, returning the firmware
-to the ASCII telemetry used by `fruitsnack_log`.
+stream. Frames with physically impossible payloads (temperature or setpoint
+outside −50…450 °C, duty outside 0–100, non-finite values) are rejected during
+the resync, so a torn packet shows up as a held sample or a gap on the scope
+instead of a spike. ETX (`0x03`) is sent when the simulation stops, returning
+the firmware to the ASCII telemetry used by `fruitsnack_log`.
 
 ## Quick start
 
