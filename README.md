@@ -110,6 +110,14 @@ python tools/check_secrets.py
 
 Routine checks build only the default `esp32s3_n8r2` environment. Build `esp32s3_n16r8` only when flashing that board (see [Build and flash](#build-and-flash)).
 
+Scope the checks to what a change can touch:
+
+- **Firmware, `platformio.ini`, test code or dashboard sources** — run the full battery above.
+- **Dashboard-only changes** — `npm run build` in `web/`, then `check_webui.py`.
+- **Docs, MATLAB or host-tooling changes** — the secrets check is enough.
+
+Every commit is gated by `git diff --cached --check` and `python tools/check_secrets.py --staged`. The pushed branch must be green for everything that changed since the last full battery — not for everything, every time.
+
 The native environment tests the control core (thermistor conversion/filtering, safety and thermal-runaway latches, telemetry ring behavior, settings validation and UART frame bytes), the heater controller end-to-end against platform driver mocks, the console router's reply vocabulary and side effects against queue, WiFi and settings-store doubles, the WiFi boot fallback state machine against a host WiFi stack, the app composition root's task flow (commands to snapshots, the stale herald, the restart guard) against a captured-task host scheduler, the JSON contracts of the REST API, the status-LED policy against a host NeoPixel stub, and the PID transition semantics against the real QuickPID library. Only the hardware drivers are mocked; everything above them is the firmware's own code.
 
 The `native_sim` environment regenerates the MATLAB replay captures (`tools/sim/out/sim_ascii.txt` and `sim_binary.bin`) through the real `lib/core` frame formatters and sanity-asserts them; see [MATLAB and Simulink](#matlab-and-simulink).
