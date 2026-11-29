@@ -184,8 +184,3 @@ docs/           architecture, API, hardware and UART notes
 matlab/         MATLAB/Simulink tooling for the UART tap (host-replay-checkable)
 ```
 
-Version 1 of the firmware is preserved on the `v1-working` tag. `dev` is the previous working branch; `rewrite` is this implementation.
-
-## Migrating from v1
-
-Version 1 stored settings in `/config.json` on LittleFS. Version 2 stores them in NVS and does not read the old file. The NVS record carries its own schema version (currently 1), so a future format change can be detected. After flashing v2, configure WiFi through the setup AP or console and re-enter PID gains, calibration and limits. The old file is left untouched on the filesystem but is unused. Delete any remaining `data/config.json` from the repository working tree; it is git-ignored, may contain the old WiFi password, and is not part of the v2 dashboard.
