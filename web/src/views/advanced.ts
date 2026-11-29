@@ -38,7 +38,6 @@ export class AdvancedView {
   private readonly stateJson = need<HTMLElement>('state-json');
   private readonly deviceInfo = need<HTMLElement>('device-info');
   private readonly gainNote = need<HTMLElement>('gain-note');
-  private readonly sensorDiag = need<HTMLElement>('sensor-diag');
   private readonly rebootDialog = need<HTMLDialogElement>('reboot-dialog');
   private readonly topbar = document.querySelector('.topbar') as HTMLElement | null;
   private readonly main = need<HTMLElement>('main');
@@ -49,8 +48,6 @@ export class AdvancedView {
   private readonly gainKp = need<HTMLInputElement>('gain-kp');
   private readonly gainKi = need<HTMLInputElement>('gain-ki');
   private readonly gainKd = need<HTMLInputElement>('gain-kd');
-  private readonly sensorOffset = need<HTMLInputElement>('sensor-offset');
-  private readonly ntcPullup = need<HTMLInputElement>('ntc-pullup');
   private readonly maxTemp = need<HTMLInputElement>('max-temp');
   private readonly outputLimit = need<HTMLInputElement>('output-limit');
 
@@ -68,9 +65,6 @@ export class AdvancedView {
     });
     need<HTMLButtonElement>('reset-gains').addEventListener('click', () => {
       void this.resetGains();
-    });
-    need<HTMLButtonElement>('save-cal').addEventListener('click', () => {
-      void this.saveCalibration();
     });
     need<HTMLButtonElement>('save-limits').addEventListener('click', () => {
       void this.saveLimits();
@@ -167,9 +161,6 @@ export class AdvancedView {
 
   private renderState(state: State): void {
     this.stateJson.textContent = JSON.stringify(state, null, 2);
-    this.sensorDiag.textContent =
-      `ADC ${num(state.sensor.adcMv, 0)} mV · counts ${state.sensor.adcCounts} · ` +
-      `${num(state.sensor.resistance, 0)} Ω · ${state.sensor.status}`;
   }
 
   private fillConfig(config: Config | null, gainSource: 'active' | 'saved' = 'active'): void {
@@ -182,8 +173,6 @@ export class AdvancedView {
     setIfNotFocused(this.gainKp, num(gains.kp, 6, '0'));
     setIfNotFocused(this.gainKi, num(gains.ki, 6, '0'));
     setIfNotFocused(this.gainKd, num(gains.kd, 6, '0'));
-    setIfNotFocused(this.sensorOffset, num(config.sensor.offset, 1, '0'));
-    setIfNotFocused(this.ntcPullup, num(config.sensor.pullupOhms, 0, '4700'));
     setIfNotFocused(this.maxTemp, num(config.control.maxTemperature, 0, '250'));
     setIfNotFocused(this.outputLimit, num(config.control.outputLimit, 0, '100'));
     this.renderGainNote();
@@ -350,29 +339,6 @@ export class AdvancedView {
     try {
       await api.postConfig({ control: { maxTemperature, outputLimit } });
       toast('Safety limits saved', 'success');
-      const config = await api.getConfig();
-      store.setConfig(config);
-    } catch (error) {
-      toast(errorText(error), 'error');
-      this.fillConfig(store.config);
-    }
-  }
-
-  private async saveCalibration(): Promise<void> {
-    const offset = parseNumber(this.sensorOffset);
-    const pullup = parseNumber(this.ntcPullup);
-    if (offset === null || pullup === null) {
-      toast('Offset and pull-up are required', 'warn');
-      return;
-    }
-    if (pullup <= 0) {
-      toast('Pull-up must be positive', 'warn');
-      return;
-    }
-
-    try {
-      await api.postConfig({ sensor: { offset, pullupOhms: pullup } });
-      toast('Sensor calibration saved', 'success');
       const config = await api.getConfig();
       store.setConfig(config);
     } catch (error) {

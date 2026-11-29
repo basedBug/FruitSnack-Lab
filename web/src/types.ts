@@ -94,12 +94,12 @@ export interface Config {
 }
 
 /// Subset of `Config` accepted by `POST /api/config`. The wifi password is
-/// write-only and never appears in the document itself.
+/// write-only and never appears in the document itself. Sensor calibration
+/// is not part of the REST surface; it is set from the console.
 export interface ConfigPatch {
   hostname?: string;
   wifi?: { ssid?: string; password?: string };
   control?: Partial<ControlConfig>;
-  sensor?: Partial<SensorConfig>;
 }
 
 export interface Info {

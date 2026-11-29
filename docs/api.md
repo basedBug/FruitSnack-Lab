@@ -68,7 +68,7 @@ Base URL: `http://<device>/`. All request and response bodies are JSON. There is
 
 The WiFi password is never returned. `pid` holds the persisted gains; `GET /api/state` reports the controller's live gains under `pid.gains`. `control.setpoint` here is the boot default; the live setpoint is in `control` of `GET /api/state`.
 
-`POST /api/config` accepts any subset of the same document: `hostname`, `wifi.ssid`, `wifi.password`, and any of the `control` and `sensor` numbers. The merged settings are validated and stored in NVS. A WiFi credential change is applied by the I/O task and may drop the current connection. The `pid` group and flat gain keys (`kp`, `ki`, `kd`) are rejected here; use `POST /api/pid` to change gains.
+`POST /api/config` accepts any subset of the same document: `hostname`, `wifi.ssid`, `wifi.password`, and any of the `control` numbers. The merged settings are validated and stored in NVS. A WiFi credential change is applied by the I/O task and may drop the current connection. The `pid` group and flat gain keys (`kp`, `ki`, `kd`) are rejected here; use `POST /api/pid` to change gains. The `sensor` group is rejected too — sensor calibration is set from the console (`config set offset` / `config set pullup`).
 
 ## Writes
 
@@ -83,7 +83,7 @@ The WiFi password is never returned. `pid` holds the persisted gains; `GET /api/
 
 Errors use the HTTP status and `{"ok":false,"error":"..."}`.
 
-`POST /api/pid` changes only the running PID by default. Use `"persist": true` or the console `save` command to keep the active gains across reboots. Saving safety limits or sensor calibration preserves applied-but-unsaved gains; it does not persist them.
+`POST /api/pid` changes only the running PID by default. Use `"persist": true` or the console `save` command to keep the active gains across reboots. Saving safety limits preserves applied-but-unsaved gains; it does not persist them.
 
 ## History
 

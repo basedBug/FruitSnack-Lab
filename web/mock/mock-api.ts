@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin, ViteDevServer } from 'vite';
 
-import type { Config, ConfigPatch, Info, LogEntry, Mode, Sample, State } from '../src/types';
+import type { Config, ConfigPatch, Info, LogEntry, Mode, Sample, SensorConfig, State } from '../src/types';
 
 type Scenario =
   | 'heating'
@@ -567,7 +567,7 @@ class Simulator {
     this.samples = [];
   }
 
-  patchConfig(patch: ConfigPatch): void {
+  patchConfig(patch: ConfigPatch & { sensor?: Partial<SensorConfig> }): void {
     if (typeof patch.control?.setpoint === 'number') this.setpoint = patch.control.setpoint;
     if (typeof patch.control?.maxTemperature === 'number') this.maxTemperature = patch.control.maxTemperature;
     if (typeof patch.control?.outputLimit === 'number') this.outputLimit = patch.control.outputLimit;
@@ -771,6 +771,10 @@ async function handleApi(
     if (url.pathname === '/api/config') {
       if (body.kp !== undefined || body.ki !== undefined || body.kd !== undefined || body.pid !== undefined) {
         json(res, 400, { error: 'use POST /api/pid to change gains' });
+        return;
+      }
+      if (body.sensor !== undefined) {
+        json(res, 400, { error: 'sensor calibration is set from the console' });
         return;
       }
       sim.patchConfig(body as ConfigPatch);

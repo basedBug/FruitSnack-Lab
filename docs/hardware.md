@@ -37,7 +37,7 @@ The NTC is on the low side:
 
 With a 4.7 kΩ pull-up, room temperature sits near 3.15 V. The ESP32-S3 calibrated ADC is specified to about 2.9 V, so the raw converter rails at cold temperatures. The firmware clamps the node to 3.1 V, reports `below-range`, and treats the result as an upper bound (about 32 °C at the rail). This is a hardware limitation of the current board, not a firmware bug.
 
-The `ntcPullupOhms` setting and `sensorOffsetC` calibration trim are available in the Advanced drawer and the `config set` console command. Changing the pull-up on a future board revision to 22 kΩ would keep room temperature inside the calibrated range.
+The `ntcPullupOhms` setting and `sensorOffsetC` calibration trim are set through the `config set` console command. Changing the pull-up on a future board revision to 22 kΩ would keep room temperature inside the calibrated range.
 
 An open NTC and a cold NTC both rail the ADC with the 4.7 kΩ divider. The thermal-runaway supervisor is the software protection for that case.
 

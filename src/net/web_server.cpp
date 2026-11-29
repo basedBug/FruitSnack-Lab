@@ -205,6 +205,10 @@ void WebServer::handleConfigPost(AsyncWebServerRequest *request,
     sendError(request, 400, "use POST /api/pid to change gains");
     return;
   }
+  if (!json["sensor"].isNull()) {
+    sendError(request, 400, "sensor calibration is set from the console");
+    return;
+  }
 
   core::Settings stored = settings_->current();
   String error;

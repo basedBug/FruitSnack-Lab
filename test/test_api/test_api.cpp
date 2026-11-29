@@ -249,8 +249,7 @@ static void test_apply_json_happy_path() {
   JsonDocument doc;
   TEST_ASSERT_TRUE(parse(
       R"({"hostname":"bench","wifi":{"ssid":"net","password":"pass"},)"
-      R"("control":{"setpoint":180,"maxTemperature":260,"outputLimit":75},)"
-      R"("sensor":{"offset":1.5,"pullupOhms":2200}})",
+      R"("control":{"setpoint":180,"maxTemperature":260,"outputLimit":75}})",
       doc));
 
   core::Settings settings = benchConfig();
@@ -264,18 +263,16 @@ static void test_apply_json_happy_path() {
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 180.0f, settings.setpointC);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 260.0f, settings.maxTemperatureC);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 75.0f, settings.outputLimitPct);
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.5f, settings.sensorOffsetC);
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, 2200.0f, settings.ntcPullupOhms);
 }
 
 static void test_apply_json_rejects_wrong_types() {
   const char *bodies[] = {
       R"({"control":{"setpoint":"hot"}})",
-      R"({"sensor":{"offset":"left"}})",
+      R"({"control":{"maxTemperature":"hot"}})",
   };
   const char *errors[] = {
       "invalid number: control.setpoint",
-      "invalid number: sensor.offset",
+      "invalid number: control.maxTemperature",
   };
   for (size_t i = 0; i < 2; ++i) {
     JsonDocument doc;
@@ -320,6 +317,22 @@ static void test_apply_json_ignores_unknown_and_wrong_text() {
                                             settings, error));
 }
 
+static void test_apply_json_ignores_sensor_group() {
+  // Sensor calibration is console-only; the REST path leaves the stored
+  // values untouched even if a sensor group slips through past the
+  // web-server guard.
+  JsonDocument doc;
+  TEST_ASSERT_TRUE(parse(
+      R"({"sensor":{"offset":99,"pullupOhms":1000}})", doc));
+
+  core::Settings settings = benchConfig();
+  String error;
+  TEST_ASSERT_TRUE(api::applyJsonToSettings(doc.as<JsonVariantConst>(), settings,
+                                            error));
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, settings.sensorOffsetC);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 4700.0f, settings.ntcPullupOhms);
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_state_json_pins_every_key);
@@ -333,5 +346,6 @@ int main(int, char **) {
   RUN_TEST(test_apply_json_rejects_wrong_types);
   RUN_TEST(test_apply_json_requires_object_body);
   RUN_TEST(test_apply_json_ignores_unknown_and_wrong_text);
+  RUN_TEST(test_apply_json_ignores_sensor_group);
   return UNITY_END();
 }

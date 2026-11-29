@@ -169,8 +169,6 @@ bool applyJsonToSettings(JsonVariantConst json, core::Settings &settings,
       {"control", "setpoint", &settings.setpointC},
       {"control", "maxTemperature", &settings.maxTemperatureC},
       {"control", "outputLimit", &settings.outputLimitPct},
-      {"sensor", "offset", &settings.sensorOffsetC},
-      {"sensor", "pullupOhms", &settings.ntcPullupOhms},
   };
   for (const FloatField &field : fields) {
     JsonVariantConst value = object[field.group][field.key];
