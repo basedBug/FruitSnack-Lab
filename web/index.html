@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#07080a" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>FruitSnack · Hotend Controller</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="#dashboard" aria-label="FruitSnack dashboard">
+          <span class="brand-mark">FS</span>
+          <span class="brand-copy">
+            <strong>FRUITSNACK</strong>
+            <span>HOTEND / 01</span>
+          </span>
+        </a>
+
+        <nav id="nav" class="tabs" aria-label="Primary">
+          <a href="#dashboard" data-route="dashboard" class="tab active" aria-current="page">Dashboard</a>
+          <a href="#console" data-route="console" class="tab">Console</a>
+        </nav>
+
+        <div class="topbar-status">
+          <span id="conn-pill" class="status" data-state="offline">
+            <span class="dot"></span>
+            <span class="status-text">offline</span>
+          </span>
+          <span id="heater-pill" class="status heater-status" data-on="false">
+            <span class="dot"></span>
+            <span class="status-text">heater off</span>
+          </span>
+        </div>
+
+        <div class="topbar-actions">
+          <button id="heater-off" class="btn btn-danger-ghost" type="button" aria-label="Turn heater off">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 1.5v6.2" />
+              <path d="M4.2 4.2a5 5 0 1 0 7.6 0" />
+            </svg>
+            <span class="btn-label">Heater off</span>
+          </button>
+          <button id="open-advanced" class="btn btn-ghost" type="button" aria-label="Open advanced settings">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2 4h7M12 4h2M2 8h2M7 8h7M2 12h7M12 12h2" />
+              <circle cx="10" cy="4" r="1.5" />
+              <circle cx="5" cy="8" r="1.5" />
+              <circle cx="10" cy="12" r="1.5" />
+            </svg>
+            <span class="btn-label">Advanced</span>
+          </button>
+        </div>
+      </header>
+
+      <div id="fault-banner" class="fault-strip" hidden role="alert">
+        <span class="fault-mark" aria-hidden="true">!</span>
+        <strong id="fault-title">Fault</strong>
+        <span id="fault-text"></span>
+      </div>
+
+      <main id="main">
+        <section id="dashboard" class="page active" aria-label="Dashboard">
+          <div class="dash-grid">
+            <article id="hero-panel" class="panel hero-panel" data-phase="off">
+              <div class="hero-top">
+                <div class="hero-reading">
+                  <span class="eyebrow">Current temperature</span>
+                  <div class="temp-line">
+                    <span id="dash-temp" class="temp-value">--</span>
+                    <span class="temp-unit">°C</span>
+                  </div>
+                  <div class="chip-row">
+                    <span id="state-chip" class="chip" data-phase="off">waiting</span>
+                    <span id="sensor-chip" class="chip chip-quiet">sensor --</span>
+                  </div>
+                </div>
+
+                <div class="hero-target">
+                  <span class="eyebrow">Target</span>
+                  <span id="dash-setpoint" class="target-value">--</span>
+                  <span id="dash-delta" class="delta-value">--</span>
+                </div>
+              </div>
+
+              <div class="rail-block">
+                <div id="thermal-rail" class="rail" role="img" aria-label="Temperature rail">
+                  <div id="rail-fill" class="rail-fill"></div>
+                  <div id="rail-target" class="rail-target"></div>
+                  <div id="rail-marker" class="rail-marker"></div>
+                </div>
+                <div class="rail-labels">
+                  <span>0 °C</span>
+                  <span id="rail-max">limit --</span>
+                </div>
+              </div>
+
+              <dl class="metric-row">
+                <div><dt>Output</dt><dd id="dash-output">--</dd></div>
+                <div><dt>Raw probe</dt><dd id="dash-raw">--</dd></div>
+                <div><dt>Control loop</dt><dd id="dash-loop">--</dd></div>
+              </dl>
+
+              <p id="sensor-warning" class="inline-note" hidden></p>
+
+              <div class="safety-row hero-safety">
+                <span class="safety-icon" aria-hidden="true">
+                  <svg viewBox="0 0 16 16"><path d="M8 1.8 13 4v4.1c0 3-2.1 5.2-5 6.1-2.9-.9-5-3.1-5-6.1V4l5-2.2Z" /><path d="m5.8 7.8 1.5 1.5 3-3" /></svg>
+                </span>
+                <div class="safety-copy">
+                  <span id="safety-text">Runaway guard armed</span>
+                  <span id="limit-summary" class="micro">limit --</span>
+                </div>
+                <span id="safety-state" class="safety-state" aria-hidden="true">armed</span>
+              </div>
+            </article>
+
+            <article class="panel control-panel">
+              <div class="panel-head">
+                <h2>Setpoint</h2>
+                <span id="sp-max-label" class="micro">max --</span>
+              </div>
+
+              <div class="setpoint-control">
+                <button id="sp-minus" class="step-btn" type="button" aria-label="Decrease setpoint">−</button>
+                <label class="setpoint-field">
+                  <input id="sp-input" type="number" min="0" step="1" inputmode="decimal" aria-label="Setpoint in Celsius" />
+                  <span>°C</span>
+                </label>
+                <button id="sp-plus" class="step-btn" type="button" aria-label="Increase setpoint">+</button>
+              </div>
+
+              <input id="sp-slider" class="range" type="range" min="0" max="350" step="1" aria-label="Setpoint slider" />
+              <div class="range-labels"><span>0 °C</span><span id="sp-range-max">-- °C</span></div>
+
+              <div class="panel-head section-gap">
+                <h2>Mode</h2>
+                <span class="micro">Control</span>
+              </div>
+              <div id="mode-group" class="segmented" role="radiogroup" aria-label="Control mode">
+                <button type="button" data-mode="off" role="radio" aria-checked="false">Off</button>
+                <button type="button" data-mode="pid" role="radio" aria-checked="false">PID</button>
+                <button type="button" data-mode="manual" role="radio" aria-checked="false">Manual</button>
+              </div>
+              <p id="mode-note" class="mode-note">Controls enable after the first state frame.</p>
+
+              <div id="manual-block" class="manual-block is-locked">
+                <div class="panel-head">
+                  <h2>Manual duty</h2>
+                  <span id="manual-value" class="micro">--</span>
+                </div>
+                <div class="manual-control">
+                  <label class="manual-field">
+                    <input id="manual-input" type="number" min="0" max="100" step="1" inputmode="decimal" aria-label="Manual duty percent" disabled />
+                    <span>%</span>
+                  </label>
+                  <input id="manual-slider" class="range" type="range" min="0" max="100" step="1" aria-label="Manual duty slider" disabled />
+                </div>
+              </div>
+            </article>
+
+            <article class="panel chart-panel">
+              <div class="panel-head">
+                <div class="panel-title">
+                  <h2>Temperature history</h2>
+                  <span id="chart-caption" class="micro">last 60 s</span>
+                </div>
+                <div id="chart-windows" class="segmented segmented-mini" role="group" aria-label="Chart window">
+                  <button type="button" data-window="60" class="active">1m</button>
+                  <button type="button" data-window="120">2m</button>
+                </div>
+              </div>
+
+              <div class="chart-legend" aria-hidden="true">
+                <span><i class="swatch swatch-temp"></i>Temperature</span>
+                <span><i class="swatch swatch-sp"></i>Setpoint</span>
+                <span><i class="swatch swatch-out"></i>Output</span>
+              </div>
+
+              <div class="chart-wrap">
+                <div id="temp-chart" class="chart" role="img" aria-label="Temperature history chart"></div>
+                <div id="chart-empty" class="chart-empty">
+                  <span class="chart-empty-line"></span>
+                  <strong>Collecting samples</strong>
+                  <span>The first trace appears after two readings.</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="panel telemetry-panel">
+              <div class="panel-head">
+                <h2>Telemetry</h2>
+                <span class="live-badge"><span class="dot"></span><span id="live-label">live</span></span>
+              </div>
+
+              <dl class="kv-grid">
+                <div><dt>Uptime</dt><dd id="sys-uptime">--</dd></div>
+                <div><dt>Loop</dt><dd id="sys-loop">--</dd></div>
+                <div><dt>Heap</dt><dd id="sys-heap">--</dd></div>
+                <div><dt>WiFi</dt><dd id="sys-wifi">--</dd></div>
+                <div><dt>IP</dt><dd id="sys-ip">--</dd></div>
+                <div><dt>RSSI</dt><dd id="sys-rssi">--</dd></div>
+              </dl>
+
+              <div class="panel-subhead">
+                <h2>PID terms</h2>
+                <span class="micro">instantaneous</span>
+              </div>
+              <dl class="kv-grid">
+                <div><dt>P</dt><dd id="loop-p">--</dd></div>
+                <div><dt>I</dt><dd id="loop-i">--</dd></div>
+                <div><dt>D</dt><dd id="loop-d">--</dd></div>
+                <div><dt>Saturated</dt><dd id="loop-saturated">--</dd></div>
+              </dl>
+
+              <div class="probe-strip">
+                <span class="micro">Probe</span>
+                <span id="probe-inline" class="probe-inline">--</span>
+              </div>
+
+              <div class="telemetry-foot">
+                <span>snapshot</span>
+                <span id="snapshot-age" class="micro">waiting</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="console" class="page" aria-labelledby="console-title">
+          <div class="console-shell">
+            <div class="console-head">
+              <div>
+                <span class="eyebrow">Device / console</span>
+                <h1 id="console-title">Console</h1>
+              </div>
+              <span id="console-conn" class="status" data-state="offline">
+                <span class="dot"></span>
+                <span class="status-text">offline</span>
+              </span>
+            </div>
+
+            <div id="terminal" class="terminal" tabindex="0" role="log" aria-live="polite" aria-label="Console output">
+              <div id="terminal-lines"></div>
+            </div>
+
+            <form id="console-form" class="console-form" autocomplete="off">
+              <span class="prompt" aria-hidden="true">fruitsnack<span>›</span></span>
+              <input id="console-input" type="text" placeholder="status" aria-label="Console command" />
+              <button type="submit" class="btn btn-primary">Send <kbd>↵</kbd></button>
+            </form>
+
+            <div class="console-actions">
+              <label class="switch">
+                <input id="autoscroll" type="checkbox" checked />
+                <span class="switch-track"></span>
+                <span>Autoscroll</span>
+              </label>
+              <span class="console-hint">↑ ↓ history</span>
+              <button id="console-clear" class="btn btn-ghost btn-small" type="button">Clear</button>
+              <button class="btn btn-ghost btn-small quick" type="button" data-command="status">status</button>
+              <button class="btn btn-ghost btn-small quick" type="button" data-command="help">help</button>
+              <button class="btn btn-ghost btn-small quick" type="button" data-command="info">info</button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+      <aside id="advanced" class="drawer" role="dialog" aria-modal="true" aria-labelledby="advanced-title" aria-hidden="true" inert>
+        <div class="drawer-head">
+          <div>
+            <span class="eyebrow">Configuration</span>
+            <h2 id="advanced-title">Advanced</h2>
+          </div>
+          <button id="close-advanced" class="icon-btn" type="button" aria-label="Close advanced settings">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
+          </button>
+        </div>
+
+        <div class="drawer-body">
+          <section class="drawer-section">
+            <h3>PID gains</h3>
+            <div class="field-grid three">
+              <label>Kp<input id="gain-kp" type="number" min="0" step="0.01" /></label>
+              <label>Ki<input id="gain-ki" type="number" min="0" step="0.01" /></label>
+              <label>Kd<input id="gain-kd" type="number" min="0" step="0.01" /></label>
+            </div>
+            <div class="button-row">
+              <button id="apply-gains" class="btn btn-ghost btn-small" type="button">Apply gains</button>
+              <button id="save-gains" class="btn btn-primary btn-small" type="button">Save gains</button>
+              <button id="reset-gains" class="btn btn-ghost btn-small" type="button">Reset</button>
+            </div>
+            <p id="gain-note" class="field-note"></p>
+          </section>
+
+          <section class="drawer-section">
+            <h3>Safety limits</h3>
+            <div class="field-grid">
+              <label>Max °C<input id="max-temp" type="number" step="1" min="0" max="350" /></label>
+              <label>Output limit %<input id="output-limit" type="number" step="1" min="0" max="100" /></label>
+            </div>
+            <button id="save-limits" class="btn btn-primary btn-small" type="button">Save limits</button>
+          </section>
+
+          <section class="drawer-section">
+            <h3>Device</h3>
+            <dl id="device-info" class="info-list"></dl>
+          </section>
+
+          <section class="drawer-section">
+            <h3>Raw state</h3>
+            <pre id="state-json" class="raw-state">{}</pre>
+            <button id="copy-state" class="btn btn-ghost btn-small" type="button">Copy state</button>
+          </section>
+
+          <section class="drawer-section danger-section">
+            <h3>Reboot</h3>
+            <p class="field-note">The heater is switched off first. The UI disconnects for a few seconds.</p>
+            <button id="reboot-btn" class="btn btn-danger btn-small" type="button">Reboot controller</button>
+          </section>
+        </div>
+      </aside>
+
+      <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+      <dialog id="reboot-dialog">
+        <article class="dialog-card">
+          <span class="eyebrow">System</span>
+          <h2>Reboot controller?</h2>
+          <p>The heater is switched off first. The web UI will disconnect for a few seconds.</p>
+          <footer>
+            <button id="reboot-cancel-btn" class="btn btn-ghost" type="button">Cancel</button>
+            <button id="reboot-confirm-btn" class="btn btn-danger" type="button">Reboot</button>
+          </footer>
+        </article>
+      </dialog>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

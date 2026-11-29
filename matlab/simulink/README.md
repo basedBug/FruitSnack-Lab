@@ -5,14 +5,14 @@ and displays two live, scrolling scopes:
 
 - **Temperature** — process value and setpoint, in °C, with a legend and
   auto-scaling axes
-- **Duty** — raw heater duty, 0–255, with a legend and auto-scaling axes
+- **Duty** — heater output in percent, 0–100, with a legend and auto-scaling axes
 
 It uses a standard **MATLAB System** block with `serialport` from Instrument
 Control Toolbox. It does **not** use the `instrumentblks` Simulink serial
 blocks, so it works even when that library is not installed.
 
 The model runs with **simulation pacing** enabled, so simulation time tracks
-wall time and the scopes scroll at the 4 Hz telemetry rate.
+wall time and the scopes scroll at the 10 Hz telemetry rate.
 
 ## Requirements
 
@@ -41,7 +41,7 @@ through the DTR/RTS auto-reset circuit; the board then boots in ASCII mode, so
 a single STX sent during boot is lost. The retry also recovers a device that
 was reset by a cable or power cycle.
 
-The firmware then sends one 18-byte frame every 250 ms:
+The firmware then sends one 18-byte frame every 100 ms:
 
 | Bytes | Type | Meaning |
 |---|---|---|
@@ -49,12 +49,15 @@ The firmware then sends one 18-byte frame every 250 ms:
 | 2–5 | `single` | seconds since boot |
 | 6–9 | `single` | temperature, °C |
 | 10–13 | `single` | setpoint, °C |
-| 14–17 | `single` | raw duty, 0–255 |
+| 14–17 | `single` | heater output in percent, 0–100 |
 
 All floats are little-endian. The receiver scans for the header, so a partial
 first frame or a dropped byte is discarded rather than permanently shifting the
-stream. ETX (`0x03`) is sent when the simulation stops, returning the firmware
-to the ASCII telemetry used by `fruitsnack_log`.
+stream. Frames with physically impossible payloads (temperature or setpoint
+outside −50…450 °C, duty outside 0–100, non-finite values) are rejected during
+the resync, so a torn packet shows up as a held sample or a gap on the scope
+instead of a spike. ETX (`0x03`) is sent when the simulation stops, returning
+the firmware to the ASCII telemetry used by `fruitsnack_log`.
 
 ## Quick start
 
@@ -103,9 +106,9 @@ It also configures both scopes with:
 
 | Setting | Temperature | Duty |
 |---|---|---|
-| `YLimits` initial | `[0 300]` °C | `[0 255]` |
+| `YLimits` initial | `[0 300]` °C | `[0 100]` |
 | `AxesScaling` | `Auto` | `Auto` |
-| `YLabel` | `Temperature (C)` | `Duty (0-255)` |
+| `YLabel` | `Temperature (C)` | `Duty (%)` |
 | `ShowLegend` | on | on |
 | `TimeUnits` | seconds | seconds |
 

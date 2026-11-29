@@ -25,11 +25,14 @@ venv/
 .DS_Store
 Thumbs.db
 
-# Host-side simulation / verification artefacts
-tools/sim/*.exe
-tools/sim/*.o
-tools/sim/*.txt
-tools/protocol_log.txt
+# Frontend build tooling
+web/node_modules/
+web/dist/
+web/.vite/
+
+# Host-side verification artefacts
+tools/*.log
+native_test.log
 
 # MATLAB logger output
 matlab/runs/
@@ -48,8 +51,15 @@ matlab/simulink/*.slxc
 matlab/simulink/slprj/
 slprj/
 
-# Device configuration (may contain WiFi credentials)
+# Local credentials (never commit)
+/config/secrets.h
+/secrets.ini
+/.env
+/.env.*
 data/config.json
+
+# Host UART simulator artifacts (rebuilt with `pio run -e native_sim`)
+/tools/sim/out/
 
 # Firmware / generic build outputs
 *.log

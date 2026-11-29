@@ -2,7 +2,7 @@ function build_live_scope(portName, varargin)
 %BUILD_LIVE_SCOPE  Live Simulink scopes for the FruitSnack binary telemetry.
 %
 %   build_live_scope("COM7")
-%   build_live_scope("COM7", "SampleTime", 0.25, "TimeSpan", 120)
+%   build_live_scope("COM7", "SampleTime", 0.1, "TimeSpan", 120)
 %   build_live_scope("COM7", "Save", true)
 %
 %   Requires Simulink and Instrument Control Toolbox (for serialport).  This
@@ -15,12 +15,12 @@ function build_live_scope(portName, varargin)
 %       uint8 0xAA, uint8 0x55,
 %       single seconds, single temp_c, single setpoint_c, single duty
 %
-%   at 4 Hz.  The receiver scans for the AA 55 header, reads the 16-byte
+%   at 10 Hz.  The receiver scans for the AA 55 header, reads the 16-byte
 %   payload, and typecasts it to four singles.  ETX (0x03) is sent when the
 %   simulation stops, restoring the ASCII telemetry used by fruitsnack_log.
 %
 %   Simulation pacing is enabled so simulation time tracks wall time.  Without
-%   it the non-blocking source lets Simulink run far faster than the 4 Hz
+%   it the non-blocking source lets Simulink run far faster than the 10 Hz
 %   device, and the scopes appear empty even when frames are arriving.
 
 if nargin < 1 || isempty(portName)
@@ -29,7 +29,7 @@ end
 portName = char(portName);
 
 p = inputParser;
-p.addParameter('SampleTime', 0.25, @(x) isnumeric(x) && isscalar(x) && x > 0);
+p.addParameter('SampleTime', 0.1, @(x) isnumeric(x) && isscalar(x) && x > 0);
 p.addParameter('TimeSpan', 120, @(x) isnumeric(x) && isscalar(x) && x > 0);
 p.addParameter('Save', false, @(x) islogical(x) || isnumeric(x));
 p.parse(varargin{:});
@@ -184,7 +184,7 @@ setIf([mdl '/Duty'], {'OpenAtSimulationStart'}, 'on');
 % to Manual.  The initial limits show the full expected range, then Auto fits
 % the arriving data without pressing Scale Y-axis Limits.
 configureScope([mdl '/Temperature'], [0 300], 'Temperature (C)', 'Hotend temperature');
-configureScope([mdl '/Duty'], [0 255], 'Duty (0-255)', 'Heater duty');
+configureScope([mdl '/Duty'], [0 100], 'Duty (%)', 'Heater output');
 
 set_param(mdl, 'Solver', 'FixedStepDiscrete');
 set_param(mdl, 'FixedStep', num2str(dt));
