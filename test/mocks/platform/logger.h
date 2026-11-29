@@ -51,6 +51,9 @@ inline std::vector<MockLogEntry> g_mockLog;
 
 class Logger {
  public:
+  void begin(Stream *, Stream *) {}
+  void setUartEnabled(bool) {}
+
   void info(const char *fmt, ...) __attribute__((format(printf, 2, 3)));
   void warn(const char *fmt, ...) __attribute__((format(printf, 2, 3)));
   void error(const char *fmt, ...) __attribute__((format(printf, 2, 3)));

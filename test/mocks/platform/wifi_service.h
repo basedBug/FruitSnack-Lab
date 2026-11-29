@@ -10,6 +10,8 @@
 
 #include <stdint.h>
 
+#include <string>
+
 #include <Arduino.h>
 
 #include "core/types.h"
@@ -20,6 +22,10 @@ inline const char *g_mockWifiIp = "";
 inline const char *g_mockWifiHostname = "";
 inline const char *g_mockWifiSsid = "";
 inline uint32_t g_mockReconnectRequests = 0;
+inline uint32_t g_mockWifiBegins = 0;
+inline uint32_t g_mockWifiLoops = 0;
+inline uint32_t g_mockWifiApplyCalls = 0;
+inline std::string g_mockWifiAppliedHostname;
 
 class WifiService {
  public:
@@ -32,6 +38,13 @@ class WifiService {
   int32_t rssi() const { return g_mockWifiRssi; }
 
   void requestReconnect() { ++g_mockReconnectRequests; }
+
+  void begin(const core::Settings &) { ++g_mockWifiBegins; }
+  void loop(uint32_t) { ++g_mockWifiLoops; }
+  void applySettings(const core::Settings &settings) {
+    ++g_mockWifiApplyCalls;
+    g_mockWifiAppliedHostname = settings.hostname;
+  }
 };
 
 #endif  // !defined(PIO_TEST_SUPPRESS_PLATFORM_SHADOWS)

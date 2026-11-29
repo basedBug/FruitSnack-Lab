@@ -137,6 +137,8 @@ inline const char *g_mockChipModel = "ESP32-S3";
 inline uint32_t g_mockFlashChipSize = 8 * 1024 * 1024;
 inline uint32_t g_mockPsramSize = 2 * 1024 * 1024;
 
+inline uint32_t g_mockRestarts = 0;
+
 struct EspClass {
   uint32_t getFreeHeap() const { return g_mockFreeHeap; }
   uint32_t getMinFreeHeap() const { return g_mockMinFreeHeap; }
@@ -144,6 +146,26 @@ struct EspClass {
   const char *getChipModel() const { return g_mockChipModel; }
   uint32_t getFlashChipSize() const { return g_mockFlashChipSize; }
   uint32_t getPsramSize() const { return g_mockPsramSize; }
+  void restart() { ++g_mockRestarts; }
 };
 
 inline EspClass ESP;
+
+// Host serial ports for app.cpp: begin()s are counted, nothing is read or
+// written. SERIAL_8N1 is the only config the firmware passes.
+#define SERIAL_8N1 0x800001c
+
+inline uint32_t g_mockSerialBegins = 0;
+
+class HardwareSerial : public Stream {
+ public:
+  void begin(uint32_t) { ++g_mockSerialBegins; }
+  void begin(uint32_t, uint32_t, int8_t, int8_t) { ++g_mockSerialBegins; }
+  void setRxBufferSize(int) {}
+  void setTxBufferSize(int) {}
+};
+
+inline HardwareSerial Serial;
+inline HardwareSerial Serial1;
+
+inline void delay(uint32_t ms) { g_mockMillis += ms; }
