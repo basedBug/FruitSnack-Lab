@@ -39,32 +39,92 @@ typedef int portMUX_TYPE;
   } while (0)
 
 // Minimal std::string-backed Arduino String. Only the operations the host
-// TUs use are provided: construction, concatenation and c_str(). A future
-// use of anything else fails to compile rather than silently misbehaving.
+// TUs use are provided: construction (text, integers, floats with decimal
+// places), concatenation, comparison and the char-level helpers the console
+// router needs. A future use of anything else fails to compile rather than
+// silently misbehaving.
 class String {
  public:
   String() = default;
   String(const char *text) : value_(text ? text : "") {}
 
+  String(uint32_t value) {
+    char buffer[16];
+    snprintf(buffer, sizeof(buffer), "%lu", static_cast<unsigned long>(value));
+    value_ = buffer;
+  }
+
+  String(double value, unsigned decimals) {
+    char buffer[64];
+    snprintf(buffer, sizeof(buffer), "%.*f", static_cast<int>(decimals),
+             value);
+    value_ = buffer;
+  }
+
   String operator+(const String &other) const {
     return String((value_ + other.value_).c_str());
   }
 
+  String &operator+=(char c) {
+    value_ += c;
+    return *this;
+  }
+
+  String &operator+=(const String &other) {
+    value_ += other.value_;
+    return *this;
+  }
+
+  String &operator+=(const char *text) {
+    value_ += (text ? text : "");
+    return *this;
+  }
+
+  bool operator==(const char *other) const {
+    return value_ == (other ? other : "");
+  }
+  bool operator!=(const char *other) const { return !(*this == other); }
+  bool operator==(const String &other) const { return value_ == other.value_; }
+  bool operator!=(const String &other) const { return value_ != other.value_; }
+
   const char *c_str() const { return value_.c_str(); }
+  size_t length() const { return value_.size(); }
+  char charAt(size_t index) const {
+    return index < value_.size() ? value_[index] : '\0';
+  }
+  bool isEmpty() const { return value_.empty(); }
+  void reserve(size_t size) { value_.reserve(size); }
+  void toLowerCase() {
+    for (char &c : value_) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+  }
+  long toInt() const { return strtol(value_.c_str(), nullptr, 10); }
 
  private:
   std::string value_;
 };
 
-// Settable ESP heap counters for api.cpp's fillDiagnostics.
+inline String operator+(const char *left, const String &right) {
+  String result(left);
+  result += right;
+  return result;
+}
+
+// Settable ESP heap counters for api.cpp's fillDiagnostics, and the chip
+// facts the console `info` command prints.
 inline uint32_t g_mockFreeHeap = 0;
 inline uint32_t g_mockMinFreeHeap = 0;
 inline uint32_t g_mockMaxAllocHeap = 0;
+inline const char *g_mockChipModel = "ESP32-S3";
+inline uint32_t g_mockFlashChipSize = 8 * 1024 * 1024;
+inline uint32_t g_mockPsramSize = 2 * 1024 * 1024;
 
 struct EspClass {
   uint32_t getFreeHeap() const { return g_mockFreeHeap; }
   uint32_t getMinFreeHeap() const { return g_mockMinFreeHeap; }
   uint32_t getMaxAllocHeap() const { return g_mockMaxAllocHeap; }
+  const char *getChipModel() const { return g_mockChipModel; }
+  uint32_t getFlashChipSize() const { return g_mockFlashChipSize; }
+  uint32_t getPsramSize() const { return g_mockPsramSize; }
 };
 
 inline EspClass ESP;

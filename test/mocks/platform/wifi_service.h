@@ -4,6 +4,8 @@
 // not mirrored: it is firmware-only behavior.
 #pragma once
 
+#include <stdint.h>
+
 #include <Arduino.h>
 
 #include "core/types.h"
@@ -12,6 +14,8 @@ inline core::WifiState g_mockWifiState = core::WifiState::Disconnected;
 inline int32_t g_mockWifiRssi = 0;
 inline const char *g_mockWifiIp = "";
 inline const char *g_mockWifiHostname = "";
+inline const char *g_mockWifiSsid = "";
+inline uint32_t g_mockReconnectRequests = 0;
 
 class WifiService {
  public:
@@ -20,6 +24,8 @@ class WifiService {
   core::WifiState state() const { return g_mockWifiState; }
   String ipAddress() const { return String(g_mockWifiIp); }
   String hostname() const { return String(g_mockWifiHostname); }
-  String ssid() const { return String(""); }
+  String ssid() const { return String(g_mockWifiSsid); }
   int32_t rssi() const { return g_mockWifiRssi; }
+
+  void requestReconnect() { ++g_mockReconnectRequests; }
 };
