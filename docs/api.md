@@ -93,7 +93,7 @@ Errors use the HTTP status and `{"ok":false,"error":"..."}`.
 {"samples":[{"t":206000,"temp":187.4,"sp":200.0,"out":73.2}]}
 ```
 
-The device ring holds 1200 samples (120 s at 10 Hz). The HTTP response is capped at 600 samples. `since=0` returns the newest 600 samples (initial chart history); a non-zero `since` returns samples newer than that uptime. The UI fills the longer chart window from the SSE stream. The UART telemetry stream for MATLAB keeps its own 4 Hz cadence.
+The device ring holds 1200 samples (120 s at 10 Hz). The HTTP response is capped at 600 samples. `since=0` returns the newest 600 samples (initial chart history); a non-zero `since` returns samples newer than that uptime. The UI fills the longer chart window from the SSE stream. The UART telemetry stream for MATLAB shares the same 10 Hz cadence (`kTelemetryPeriodMs`).
 
 `GET /api/logs?since=<seq>`
 

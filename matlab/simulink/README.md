@@ -12,7 +12,7 @@ Control Toolbox. It does **not** use the `instrumentblks` Simulink serial
 blocks, so it works even when that library is not installed.
 
 The model runs with **simulation pacing** enabled, so simulation time tracks
-wall time and the scopes scroll at the 4 Hz telemetry rate.
+wall time and the scopes scroll at the 10 Hz telemetry rate.
 
 ## Requirements
 
@@ -41,7 +41,7 @@ through the DTR/RTS auto-reset circuit; the board then boots in ASCII mode, so
 a single STX sent during boot is lost. The retry also recovers a device that
 was reset by a cable or power cycle.
 
-The firmware then sends one 18-byte frame every 250 ms:
+The firmware then sends one 18-byte frame every 100 ms:
 
 | Bytes | Type | Meaning |
 |---|---|---|

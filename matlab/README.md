@@ -12,7 +12,7 @@ The complete copy-paste version of the script is in
 
 Use the **UART USB port** on the ESP32-S3-DevKitC-1. That port is the
 USB-to-UART bridge wired to GPIO43 (TX) / GPIO44 (RX); it is not the native
-USB-Serial/JTAG port. The firmware prints one line every 250 ms at 921600 baud:
+USB-Serial/JTAG port. The firmware prints one line every 100 ms at 921600 baud:
 
 ```text
 184250,203.84,205.00,79
@@ -98,9 +98,9 @@ webwrite(base + "/api/setpoint", jsonencode(struct("value", 200)), opts);
   them.
 - **`serialport` undefined:** MATLAB is older than R2019b; use the legacy
   `serial` object or upgrade.
-- **Stream rate:** 4 Hz is set by `TELEMETRY_PERIOD_MS` (250 ms) in
-  `src/config.h`. It is plenty for a thermal response; raise the rate only if
-  you need sub-250 ms resolution.
+- **Stream rate:** 10 Hz is set by `kTelemetryPeriodMs` (100 ms) in
+  `lib/core/include/core/constants.h`. It is plenty for a thermal response;
+  lower the rate only if you want smaller log files.
 
 MATLAB is not installed in the development environment used to write this
 script, so it has been syntax-reviewed but not executed here.

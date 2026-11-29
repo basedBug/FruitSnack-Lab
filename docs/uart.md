@@ -1,12 +1,12 @@
 # UART contract
 
-The UART tap is frozen for the existing MATLAB logger and Simulink serial source. Do not change these formats without updating those tools. The `matlab/` directory is intentionally untouched by the rewrite.
+The UART tap serves the MATLAB logger and Simulink serial source; those tools are kept in sync with these formats.
 
 UART1 is on GPIO43 (TX) / GPIO44 (RX), 921600 baud, 8N1.
 
 ## ASCII mode (default)
 
-Every 250 ms:
+Every 100 ms:
 
 ```text
 184250,203.84,205.00,79

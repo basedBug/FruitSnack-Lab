@@ -16,7 +16,7 @@ Use the **UART USB port** on the ESP32-S3-DevKitC-1. That port is the
 USB-to-UART bridge wired to GPIO43 (TX) / GPIO44 (RX); it is not the native
 USB-Serial/JTAG port.
 
-The firmware emits one line every 250 ms at **921600 baud**:
+The firmware emits one line every 100 ms at **921600 baud**:
 
 ```text
 184250,203.84,205.00,79
@@ -85,7 +85,7 @@ function fruitsnack_log(portName, varargin)
 %   fruitsnack_log("COM7")
 %   fruitsnack_log("COM7", "Duration", 600, "Output", "runs/step_200C")
 %
-%   The firmware emits one line every 250 ms on the UART USB port:
+%   The firmware emits one line every 100 ms on the UART USB port:
 %       ms,temp_c,setpoint_c,duty
 %
 %   Every received line is echoed to the command window and appended to
@@ -124,7 +124,7 @@ matPath = [outputBase '.mat'];
 rawPath = [outputBase '.raw.txt'];
 
 fprintf('FruitSnack logger: %s @ %d baud\n', portName, baud);
-fprintf('Telemetry: ms,temp_c,setpoint_c,duty (4 Hz)\n');
+fprintf('Telemetry: ms,temp_c,setpoint_c,duty (10 Hz)\n');
 fprintf('Raw lines: %s\n', rawPath);
 fprintf('Press Ctrl+C to stop and save.\n');
 
@@ -306,7 +306,7 @@ end
             'baud', baud, ...
             'started', startedAt, ...
             'samples', n, ...
-            'sample_period_ms', 250, ...
+            'sample_period_ms', 100, ...
             'duty_units', 'raw LEDC 0-255', ...
             'time_units', 'seconds since first sample');
 
