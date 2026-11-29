@@ -58,6 +58,9 @@ slprj/
 /.env.*
 data/config.json
 
+# Host UART simulator artifacts (rebuilt with `pio run -e native_sim`)
+/tools/sim/out/
+
 # Firmware / generic build outputs
 *.log
 *.bin

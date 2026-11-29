@@ -74,6 +74,35 @@ For scrolling scopes instead of a MATLAB figure, see `simulink/`. The
 scopes and switches the firmware to binary telemetry while it runs. Stop the
 simulation, then run `fruitsnack_log("COM7")` once to restore ASCII.
 
+## Host-side check without hardware
+
+The repo ships a host simulator that replays a scripted thermal scenario
+through the real firmware frame formatters, so both MATLAB tools can be
+checked with no board attached:
+
+```text
+pio test -e native_sim      % run in the project root; writes
+                            % tools/sim/out/sim_ascii.txt and sim_binary.bin
+```
+
+Then, with this `matlab/` folder as the MATLAB current folder:
+
+```matlab
+% ASCII path: identical parse/plot/save code, input is a capture file
+fruitsnack_log(fullfile("..", "tools", "sim", "out", "sim_ascii.txt"))
+
+% Binary path: drives the Simulink scanner in file mode, no Simulink needed
+fruitsnack_check_frames
+```
+
+The ASCII capture contains interleaved console-log lines and one truncated
+fragment; the plot must ignore them all. The binary capture contains a
+deliberately torn frame; the checker verifies the `0xAA 0x55` resync, the
+uptime span, and that `duty` is the percent value. Captures recorded before
+the percent change carry LEDC counts (0–255) and are not compatible with the
+current tools.
+
+
 ## Changing the input
 
 The stream is observation-only. Use the Cockpit controls, or `webwrite`:

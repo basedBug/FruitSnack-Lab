@@ -11,6 +11,11 @@ classdef FruitSnackSerialSource < matlab.System
     %   It returns NaN(4,1) until a valid frame arrives, so a missing device
     %   does not freeze the simulation or produce a fake zero trace.
     %
+    %   Source is 'serial' (default) or 'file'.  In file mode Port is a
+    %   captured stream path instead of a COM name, no port is opened and no
+    %   STX/ETX handshake is sent; the exact same scanner and parser run
+    %   over the file (see tools/sim and fruitsnack_check_frames.m).
+    %
     %   Opening a serial port can reset the ESP32 through DTR/RTS, and the
     %   firmware boots in ASCII mode.  The object therefore retries STX until
     %   the first frame arrives, and again after a long silence.  ETX (0x03)
@@ -23,12 +28,14 @@ classdef FruitSnackSerialSource < matlab.System
 
     properties (Nontunable)
         Port = '';
+        Source = 'serial';
         Baud = 921600;
         Timeout = 2;
     end
 
     properties (Access = private)
         SerialPortObj = [];
+        FileFid = -1;
         Buffer = uint8([]);
         LastOutput = NaN(4, 1);
         FrameCount = 0;
@@ -37,6 +44,7 @@ classdef FruitSnackSerialSource < matlab.System
         BytesSeen = false;
         Warned = false;
         ReadErrorWarned = false;
+        EofSeen = false;
     end
 
     methods (Access = protected)
@@ -44,6 +52,29 @@ classdef FruitSnackSerialSource < matlab.System
             if isempty(obj.Port)
                 error('FruitSnackSerialSource:noPort', ...
                     'Port is empty. Open the Source block and set Port to the UART COM port.');
+            end
+
+            if obj.isFileMode()
+                if ~isfile(obj.Port)
+                    error('FruitSnackSerialSource:noFile', ...
+                        'Capture file not found: %s', obj.Port);
+                end
+                obj.FileFid = fopen(obj.Port, 'r');
+                if obj.FileFid < 0
+                    error('FruitSnackSerialSource:openFailed', ...
+                        'Could not open capture file %s.', obj.Port);
+                end
+                obj.Buffer = uint8([]);
+                obj.LastOutput = NaN(4, 1);
+                obj.FrameCount = 0;
+                obj.BytesSeen = false;
+                obj.Warned = false;
+                obj.ReadErrorWarned = false;
+                obj.EofSeen = false;
+                obj.LastFrameTic = tic;
+                obj.LastStxTic = tic;
+                fprintf('FruitSnackSerialSource: replaying %s\n', obj.Port);
+                return;
             end
 
             obj.SerialPortObj = serialport(obj.Port, obj.Baud, ...
@@ -83,21 +114,33 @@ classdef FruitSnackSerialSource < matlab.System
         function out = stepImpl(obj)
             gotBytes = false;
 
-            try
-                n = obj.SerialPortObj.NumBytesAvailable;
-                if n > 0
-                    data = read(obj.SerialPortObj, n, "uint8");
-                    if ~isempty(data)
-                        obj.Buffer = [obj.Buffer, data(:)'];
-                        obj.BytesSeen = true;
-                        gotBytes = true;
-                    end
+            if obj.isFileMode()
+                data = fread(obj.FileFid, 64, 'uint8')';
+                if ~isempty(data)
+                    obj.Buffer = [obj.Buffer, data];
+                    obj.BytesSeen = true;
+                    gotBytes = true;
+                elseif ~obj.EofSeen
+                    obj.EofSeen = true;
+                    fprintf('FruitSnackSerialSource: end of capture\n');
                 end
-            catch err
-                if ~obj.ReadErrorWarned
-                    warning('FruitSnackSerialSource:readFailed', ...
-                        'Serial read failed on %s: %s', obj.Port, err.message);
-                    obj.ReadErrorWarned = true;
+            else
+                try
+                    n = obj.SerialPortObj.NumBytesAvailable;
+                    if n > 0
+                        data = read(obj.SerialPortObj, n, "uint8");
+                        if ~isempty(data)
+                            obj.Buffer = [obj.Buffer, data(:)'];
+                            obj.BytesSeen = true;
+                            gotBytes = true;
+                        end
+                    end
+                catch err
+                    if ~obj.ReadErrorWarned
+                        warning('FruitSnackSerialSource:readFailed', ...
+                            'Serial read failed on %s: %s', obj.Port, err.message);
+                        obj.ReadErrorWarned = true;
+                    end
                 end
             end
 
@@ -140,7 +183,7 @@ classdef FruitSnackSerialSource < matlab.System
 
             if parsed
                 obj.Warned = false;
-            else
+            elseif ~obj.isFileMode()
                 % The firmware ignores STX while it is already in binary
                 % mode, so re-sending is harmless.  It recovers the board
                 % after an open/reset or a stop that missed ETX.
@@ -184,6 +227,16 @@ classdef FruitSnackSerialSource < matlab.System
         end
 
         function releaseImpl(obj)
+            if obj.isFileMode()
+                if obj.FileFid > 0
+                    try
+                        fclose(obj.FileFid);
+                    catch
+                    end
+                    obj.FileFid = -1;
+                end
+                return;
+            end
             if ~isempty(obj.SerialPortObj)
                 try
                     write(obj.SerialPortObj, uint8(3), "uint8");
@@ -205,6 +258,11 @@ classdef FruitSnackSerialSource < matlab.System
                 write(obj.SerialPortObj, uint8(2), "uint8");
             catch
             end
+        end
+
+        function tf = isFileMode(obj)
+            % Access = protected so every lifecycle method can branch on it.
+            tf = strcmpi(obj.Source, 'file');
         end
 
         function num = getNumOutputsImpl(~)
