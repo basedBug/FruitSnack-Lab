@@ -4,6 +4,10 @@
 // not mirrored: it is firmware-only behavior.
 #pragma once
 
+// See the note in the logger shadow: real-.cpp suites suppress the content
+// so the implementation's own include of this file comes up empty.
+#if !defined(PIO_TEST_SUPPRESS_PLATFORM_SHADOWS)
+
 #include <stdint.h>
 
 #include <Arduino.h>
@@ -29,3 +33,5 @@ class WifiService {
 
   void requestReconnect() { ++g_mockReconnectRequests; }
 };
+
+#endif  // !defined(PIO_TEST_SUPPRESS_PLATFORM_SHADOWS)

@@ -38,6 +38,25 @@ typedef int portMUX_TYPE;
     (void)(mux);               \
   } while (0)
 
+// FreeRTOS semaphore shims. The host is single-threaded, so every take
+// succeeds immediately; the mutex guards stay firmware concurrency
+// territory. A "created" mutex is a non-null token so the guards run.
+typedef void *SemaphoreHandle_t;
+#define portMAX_DELAY 0xffffffffU
+inline SemaphoreHandle_t xSemaphoreCreateMutex() {
+  return reinterpret_cast<SemaphoreHandle_t>(1);
+}
+inline void vSemaphoreDelete(SemaphoreHandle_t) {}
+inline int xSemaphoreTake(SemaphoreHandle_t, unsigned) { return 1; }
+inline int xSemaphoreGive(SemaphoreHandle_t) { return 1; }
+
+// Minimal Stream stand-in: the real platform headers name the type. Nothing
+// in the host suites writes to a stream.
+class Stream {
+ public:
+  virtual ~Stream() = default;
+};
+
 // Minimal std::string-backed Arduino String. Only the operations the host
 // TUs use are provided: construction (text, integers, floats with decimal
 // places), concatenation, comparison and the char-level helpers the console

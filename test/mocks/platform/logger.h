@@ -5,6 +5,12 @@
 // mirrored here.
 #pragma once
 
+// Suites that compile a REAL platform .cpp into their test TU pre-include
+// the real headers by relative path and define this switch first: the real
+// .cpp's own quoted includes then resolve these shadow FILES, but empty.
+// Every other suite leaves the switch undefined and gets the full shadow.
+#if !defined(PIO_TEST_SUPPRESS_PLATFORM_SHADOWS)
+
 #include <Arduino.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -79,3 +85,5 @@ inline void Logger::error(const char *fmt, ...) {
 }
 
 inline Logger gLogger;
+
+#endif  // !defined(PIO_TEST_SUPPRESS_PLATFORM_SHADOWS)
