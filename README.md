@@ -102,6 +102,7 @@ For a real controller, use `npm run dev` instead. It proxies `/api` to `http://f
 
 ```bash
 pio test -e native
+pio test -e native_sim
 pio run -e esp32s3_n8r2
 python tools/check_webui.py
 python tools/check_secrets.py
@@ -110,6 +111,8 @@ python tools/check_secrets.py
 Routine checks build only the default `esp32s3_n8r2` environment. Build `esp32s3_n16r8` only when flashing that board (see [Build and flash](#build-and-flash)).
 
 The native environment tests the control core (thermistor conversion/filtering, safety and thermal-runaway latches, telemetry ring behavior, settings validation and UART frame bytes), the heater controller end-to-end against platform driver mocks, the console router's reply vocabulary and side effects against queue, WiFi and settings-store doubles, the WiFi boot fallback state machine against a host WiFi stack, the app composition root's task flow (commands to snapshots, the stale herald, the restart guard) against a captured-task host scheduler, the JSON contracts of the REST API, the status-LED policy against a host NeoPixel stub, and the PID transition semantics against the real QuickPID library. Only the hardware drivers are mocked; everything above them is the firmware's own code.
+
+The `native_sim` environment regenerates the MATLAB replay captures (`tools/sim/out/sim_ascii.txt` and `sim_binary.bin`) through the real `lib/core` frame formatters and sanity-asserts them; see [MATLAB and Simulink](#matlab-and-simulink).
 
 On Windows the native compiler must be on `PATH`; the MSYS2 UCRT64 toolchain is known to work:
 
@@ -162,7 +165,7 @@ See [`docs/architecture.md`](docs/architecture.md) for the task and data-flow de
 
 ## MATLAB and Simulink
 
-The UART telemetry tap is frozen for the existing MATLAB logger and Simulink serial source. Nothing under `matlab/` is modified by this rewrite. The exact ASCII and binary formats are documented in [`docs/uart.md`](docs/uart.md).
+The UART telemetry tap serves the MATLAB logger and the Simulink serial source. The tools under `matlab/` are kept in sync with the firmware formats — the 10 Hz stream cadence and the percent duty field — and both replay paths (ASCII and binary) can be checked on the host without hardware, as described in [`matlab/README.md`](matlab/README.md). The exact ASCII and binary formats are documented in [`docs/uart.md`](docs/uart.md).
 
 ## Repository layout
 
@@ -176,8 +179,9 @@ src/net/        REST/SSE server and JSON serialization
 web/            Vite/TypeScript dashboard source
 data/           built dashboard, flashed to LittleFS
 test/           native Unity test suites
+tools/          web/secret checkers and the UART replay simulator
 docs/           architecture, API, hardware and UART notes
-matlab/         frozen MATLAB/Simulink tooling
+matlab/         MATLAB/Simulink tooling for the UART tap (host-replay-checkable)
 ```
 
 Version 1 of the firmware is preserved on the `v1-working` tag. `dev` is the previous working branch; `rewrite` is this implementation.

@@ -1,8 +1,9 @@
 # FruitSnack MATLAB logger
 
 `fruitsnack_log.m` plots and records the read-only telemetry tap on the
-FruitSnack UART. It requires MATLAB R2019b or newer with Instrument Control
-Toolbox (`serialport` / `readline`). No System Identification Toolbox is
+FruitSnack UART. Live serial capture requires MATLAB R2019b or newer with
+Instrument Control Toolbox (`serialport` / `readline`); replaying a capture
+file needs neither. No System Identification Toolbox is
 required.
 
 The complete copy-paste version of the script is in
