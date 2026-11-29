@@ -197,7 +197,7 @@ export class DashboardView {
         const seconds = Number(button.dataset.window ?? 60);
         document.querySelectorAll('#chart-windows button').forEach((item) => item.classList.remove('active'));
         button.classList.add('active');
-        this.chartCaption.textContent = seconds === 60 ? 'last 60 s' : 'last 5 min';
+        this.chartCaption.textContent = seconds === 60 ? 'last 60 s' : 'last 2 min';
         this.chart.setWindow(seconds);
       });
     });

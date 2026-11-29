@@ -93,7 +93,7 @@ Errors use the HTTP status and `{"ok":false,"error":"..."}`.
 {"samples":[{"t":206000,"temp":187.4,"sp":200.0,"out":73.2}]}
 ```
 
-The device ring holds 1200 samples (300 s at 4 Hz). The HTTP response is capped at 400 samples. `since=0` returns the newest 400 samples (initial chart history); a non-zero `since` returns samples newer than that uptime. The UI fills the longer chart window from the SSE stream.
+The device ring holds 1200 samples (120 s at 10 Hz). The HTTP response is capped at 600 samples. `since=0` returns the newest 600 samples (initial chart history); a non-zero `since` returns samples newer than that uptime. The UI fills the longer chart window from the SSE stream. The UART telemetry stream for MATLAB keeps its own 4 Hz cadence.
 
 `GET /api/logs?since=<seq>`
 
@@ -124,8 +124,8 @@ At most 60 lines are returned.
 | Event | Data |
 |---|---|
 | `hello` | `{"fw":"FruitSnack","version":"2.0.0","protocol":1,"clients":1}` |
-| `state` | the same object as `GET /api/state`, every 200 ms |
-| `samples` | an array of sample objects, once per second |
+| `state` | the same object as `GET /api/state`, every 100 ms |
+| `samples` | an array of sample objects, twice per second |
 | `log` | one log object, as new records arrive |
 
 The browser uses `EventSource`, which reconnects automatically. On reconnect the UI fetches state, telemetry since its newest sample, logs since its newest sequence, and config.

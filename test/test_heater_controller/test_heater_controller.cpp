@@ -606,23 +606,24 @@ static void test_telemetry_gating_and_content() {
   HeaterController controller;
   controller.begin(benchSettings(), 2, 21, 1000, 8);
 
-  // First update pushes immediately, then only every 250 ms.
+  // First update pushes immediately, then every 100 ms.
   for (uint32_t t = kStepMs; t <= 300; t += kStepMs) {
     step(controller, t);
   }
   core::Sample samples[10];
-  TEST_ASSERT_EQUAL_UINT32(2, controller.copyTelemetryRecent(samples, 10));
+  TEST_ASSERT_EQUAL_UINT32(3, controller.copyTelemetryRecent(samples, 10));
   TEST_ASSERT_EQUAL_UINT32(50, samples[0].tMs);
-  TEST_ASSERT_EQUAL_UINT32(300, samples[1].tMs);
-  TEST_ASSERT_FLOAT_WITHIN(1.0f, 150.0f, samples[1].temperatureC);
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, samples[1].setpointC);
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, samples[1].outputPct);
+  TEST_ASSERT_EQUAL_UINT32(150, samples[1].tMs);
+  TEST_ASSERT_EQUAL_UINT32(250, samples[2].tMs);
+  TEST_ASSERT_FLOAT_WITHIN(1.0f, 150.0f, samples[2].temperatureC);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, samples[2].setpointC);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, samples[2].outputPct);
 
   // The dashboard resync window: only strictly newer samples.
-  TEST_ASSERT_EQUAL_UINT32(1, controller.copyTelemetrySince(100, samples, 10));
-  TEST_ASSERT_EQUAL_UINT32(300, samples[0].tMs);
+  TEST_ASSERT_EQUAL_UINT32(2, controller.copyTelemetrySince(100, samples, 10));
+  TEST_ASSERT_EQUAL_UINT32(150, samples[0].tMs);
   // since == 0 asks for the newest window, not the whole ring.
-  TEST_ASSERT_EQUAL_UINT32(2, controller.copyTelemetrySince(0, samples, 10));
+  TEST_ASSERT_EQUAL_UINT32(3, controller.copyTelemetrySince(0, samples, 10));
 
   controller.clearTelemetry();
   TEST_ASSERT_EQUAL_UINT32(0, controller.copyTelemetryRecent(samples, 10));
@@ -633,7 +634,8 @@ static void test_telemetry_ring_wrap() {
   HeaterController controller;
   controller.begin(benchSettings(), 2, 21, 1000, 8);
 
-  // 1250 pushes at 250 ms spacing: the ring keeps the newest 1200.
+  // 1250 pushes at 250 ms spacing (comfortably above the 100 ms gate):
+  // the ring keeps the newest 1200.
   for (uint32_t i = 0; i < 1250; ++i) {
     step(controller, 50 + i * 250);
   }

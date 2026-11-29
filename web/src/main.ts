@@ -62,7 +62,7 @@ async function loadInitial(): Promise<void> {
   const [config, info, telemetry, logs] = await Promise.allSettled([
     api.getConfig(),
     api.getInfo(),
-    api.getTelemetry(0, 400),
+    api.getTelemetry(0, 600),
     api.getLogs(0),
   ]);
   if (config.status === 'fulfilled') store.setConfig(config.value);
@@ -77,7 +77,7 @@ async function resync(): Promise<void> {
     store.setState(state);
 
     const lastSample = store.samples.length > 0 ? store.samples[store.samples.length - 1].t : 0;
-    const telemetry = await api.getTelemetry(lastSample, 400);
+    const telemetry = await api.getTelemetry(lastSample, 600);
     if (telemetry.samples?.length) store.appendSamples(telemetry.samples);
 
     const lastLog = store.logs.length > 0 ? store.logs[store.logs.length - 1].seq : 0;

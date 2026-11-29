@@ -13,7 +13,7 @@
 namespace {
 
 constexpr const char *kIndexPath = "/index.html";
-constexpr size_t kMaxGraphSamples = 400;
+constexpr size_t kMaxGraphSamples = 600;
 
 String jsonString(JsonDocument &doc) {
   String out;
@@ -117,7 +117,7 @@ void WebServer::loop(uint32_t nowMs) {
 }
 
 void WebServer::pushEvents(uint32_t nowMs) {
-  if (nowMs - lastStateMs_ >= 200) {
+  if (nowMs - lastStateMs_ >= 100) {
     lastStateMs_ = nowMs;
     JsonDocument doc;
     api::stateToJson(doc, stateProvider_());
@@ -126,7 +126,7 @@ void WebServer::pushEvents(uint32_t nowMs) {
     (void)status;
   }
 
-  if (nowMs - lastSampleMs_ >= 1000) {
+  if (nowMs - lastSampleMs_ >= 500) {
     core::Sample samples[60];
     const size_t count = sampleProvider_(lastSampleMs_, samples, 60);
     if (count > 0) {

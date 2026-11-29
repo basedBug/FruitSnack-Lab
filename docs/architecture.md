@@ -32,7 +32,7 @@ The control task is the only writer of control state. It publishes a complete `c
 
 Commands from the web and console go through a separate `Command` queue. The control task drains it at the start of each cycle. Commands are small tagged values: mode, setpoint, manual duty, gains, full settings, clear telemetry.
 
-The telemetry ring is a fixed 1200-sample buffer (300 s at 4 Hz). A short `portMUX` critical section protects it; the ring itself is a pure core class.
+The telemetry ring is a fixed 1200-sample buffer (120 s at 10 Hz). A short `portMUX` critical section protects it; the ring itself is a pure core class.
 
 ## Boot sequence
 
@@ -59,7 +59,7 @@ If the stored network stays unreachable for the first 60 seconds after boot, the
    - `pid`: QuickPID, output limited by `outputLimit`.
    - `manual`: open-loop duty.
 6. Apply LEDC duty, derive `heating` / `at-setpoint` / `cooling`, and publish a snapshot.
-7. Push a telemetry sample every 250 ms.
+7. Push a telemetry sample every 100 ms.
 
 `state.seq` increments once per control cycle. The I/O task uses it to detect a stalled control loop, to fold the LED into the red fault breath and to log a stale warning; both firmware tasks are subscribed to the framework's 5 s task watchdog, so a hung task panics, reboots the device and cuts the output.
 

@@ -16,8 +16,8 @@ constexpr float kMinSetpointC = 0.0f;
 
 // Timing.
 constexpr uint32_t kControlPeriodMs = 50;
-constexpr uint32_t kTelemetryPeriodMs = 250;
-constexpr size_t kTelemetryCapacity = 1200;  // 300 s at 4 Hz
+constexpr uint32_t kTelemetryPeriodMs = 100;
+constexpr size_t kTelemetryCapacity = 1200;  // 120 s at 10 Hz
 
 // Thermal-runaway supervision.
 constexpr uint32_t kRunawayPidWindowMs = 60000;

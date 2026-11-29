@@ -56,7 +56,7 @@ export const api = {
   getState: () => request<State>('/api/state'),
   getConfig: () => request<Config>('/api/config'),
   getInfo: () => request<Info>('/api/info'),
-  getTelemetry: (since = 0, limit = 400) =>
+  getTelemetry: (since = 0, limit = 600) =>
     request<{ samples: Sample[] }>(`/api/telemetry?since=${since}&limit=${limit}`),
   getLogs: (since = 0) => request<{ lines: LogEntry[] }>(`/api/logs?since=${since}`),
 

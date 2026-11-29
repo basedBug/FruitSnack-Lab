@@ -41,7 +41,7 @@ const SCENARIO_LABELS: Record<Scenario, string> = {
   stale: 'Stale link',
 };
 
-const TICK_MS = 250;
+const TICK_MS = 100;
 const HISTORY_MS = 60_000;
 const MAX_SAMPLES = 2_400;
 const MAX_LOGS = 120;
@@ -368,7 +368,7 @@ class Simulator {
       if (this.samples.length > MAX_SAMPLES) this.samples.splice(0, this.samples.length - MAX_SAMPLES);
       this.broadcast('state', state);
       this.broadcast('samples', [sample]);
-      if (this.seq % 8 === 0) {
+      if (this.seq % 20 === 0) {
         this.addLog('info', `t ${round(this.temperature ?? 0, 1)} °C · sp ${round(this.setpoint, 0)} °C · out ${round(this.output, 1)} %`);
       }
     }
@@ -620,7 +620,7 @@ class Simulator {
     res.write(': mock event stream\n\n');
     this.send(res, 'hello', { mock: true, scenario: this.scenario });
     this.send(res, 'state', this.state());
-    this.send(res, 'samples', this.samples.slice(-400));
+    this.send(res, 'samples', this.samples.slice(-600));
     this.send(res, 'log', this.logs[this.logs.length - 1]);
     this.clients.add(res);
   }
@@ -692,8 +692,8 @@ async function handleApi(
   }
   if (req.method === 'GET' && url.pathname === '/api/telemetry') {
     const since = Number(url.searchParams.get('since') ?? 0);
-    const rawLimit = Number(url.searchParams.get('limit') ?? 400);
-    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 && rawLimit <= 400 ? rawLimit : 400;
+    const rawLimit = Number(url.searchParams.get('limit') ?? 600);
+    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 && rawLimit <= 600 ? rawLimit : 600;
     json(res, 200, { samples: sim.telemetry(Number.isFinite(since) ? since : 0, limit) });
     return;
   }
