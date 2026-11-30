@@ -17,13 +17,13 @@ Both boards share the same pinout and the same 8 MB partition layout. The N16R8'
 
 | Function | Pin | Notes |
 |---|---|---|
-| NTC divider node | GPIO2 | 3V3 â€” 4.7 kÎ© â€” GPIO2 â€” NTC â€” GND |
+| NTC divider node | GPIO1 | 3V3 — 4.7 kΩ — GPIO1 — NTC — GND |
 | Heater PWM | GPIO21 | MOSFET gate / PWM-rated SSR |
 | UART console + telemetry | GPIO43 TX, GPIO44 RX | 921600 baud, 8N1 |
 | USB CDC | native USB | logs and flashing |
 | WS2812 status LED | GPIO48 | onboard ESP32-S3-DevKitC-1 RGB LED |
 
-The 4.7 kÎ© pull-up puts the NTC node above the ESP32-S3 calibrated ADC range at room temperature. The firmware reports `below-range` and treats the reading as an upper bound. This is expected with the current board. A 22 kÎ© pull-up on a future revision would keep room temperature inside the calibrated range.
+The 4.7 kΩ pull-up puts the NTC node above the ESP32-S3 calibrated ADC range at room temperature. The firmware reports `below-range` and treats the reading as an upper bound. This is expected with the current board. A 22 kΩ pull-up on a future revision would keep room temperature inside the calibrated range.
 
 See [`docs/hardware.md`](docs/hardware.md) for the divider math, safety notes and LED patterns.
 
@@ -131,7 +131,7 @@ pio test -e native
 
 ## Network and UI
 
-At boot the controller loads WiFi credentials from NVS. If none are stored â€” or if the stored network is unreachable for the first 60 seconds â€” it starts the open setup AP:
+At boot the controller loads WiFi credentials from NVS. If none are stored — or if the stored network is unreachable for the first 60 seconds — it starts the open setup AP:
 
 ```text
 SSID: FruitSnack-Setup
@@ -151,8 +151,8 @@ The setup AP is open. After `wifi set`, the device leaves AP mode and joins the 
 
 The dashboard has two views:
 
-- **Dashboard** â€” large temperature readout, thermal rail, setpoint and mode controls, manual duty, always-visible heater-off action, fault strip, temperature history and telemetry.
-- **Console** â€” live logs, command input, history, quick commands.
+- **Dashboard** — large temperature readout, thermal rail, setpoint and mode controls, manual duty, always-visible heater-off action, fault strip, temperature history and telemetry.
+- **Console** — live logs, command input, history, quick commands.
 
 The **Advanced** drawer contains PID gains, safety limits, device information, raw state and reboot. PID gains can be applied live for tuning and saved to NVS separately; limit saves keep the active gains. Sensor calibration is set from the console (`config set offset` / `config set pullup`). The WS2812 mirrors the machine state physically; see the LED table in `docs/hardware.md`.
 
@@ -173,7 +173,7 @@ See [`docs/architecture.md`](docs/architecture.md) for the task and data-flow de
 
 ## MATLAB and Simulink
 
-The UART telemetry tap serves the MATLAB logger and the Simulink serial source. The tools under `matlab/` are kept in sync with the firmware formats â€” the 10 Hz stream cadence and the percent duty field â€” and both replay paths (ASCII and binary) can be checked on the host without hardware, as described in [`matlab/README.md`](matlab/README.md). The exact ASCII and binary formats are documented in [`docs/uart.md`](docs/uart.md).
+The UART telemetry tap serves the MATLAB logger and the Simulink serial source. The tools under `matlab/` are kept in sync with the firmware formats — the 10 Hz stream cadence and the percent duty field — and both replay paths (ASCII and binary) can be checked on the host without hardware, as described in [`matlab/README.md`](matlab/README.md). The exact ASCII and binary formats are documented in [`docs/uart.md`](docs/uart.md).
 
 ## Repository layout
 

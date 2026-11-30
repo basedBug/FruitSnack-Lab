@@ -55,7 +55,7 @@ struct Scenario {
 // Console-style log lines exactly as the firmware mirror emits them on the
 // same port. The MATLAB line filter must reject these.
 const char *const kLogLines[] = {
-    "[      12] I control: ntc=GPIO2 heater=GPIO21 pwm=1000Hz/8bit",
+    "[      12] I control: ntc=GPIO1 heater=GPIO21 pwm=1000Hz/8bit",
     "[      30] I web: listening on fruitsnack.local",
     "[    2045] W wifi: reconnect requested",
     "[   10250] I settings saved",

@@ -7,9 +7,9 @@
 #define FW_NAME "FruitSnack"
 #define FW_VERSION "2.0.0"
 
-// NTC100K divider: 3V3 -- 4.7k -- GPIO2 -- NTC -- GND.
+// NTC100K divider: 3V3 -- 4.7k -- GPIO1 -- NTC -- GND.
 #ifndef PIN_NTC
-#define PIN_NTC 2
+#define PIN_NTC 1
 #endif
 
 // Heater MOSFET gate.

@@ -27,9 +27,9 @@ The firmware emits one line every 100 ms at **921600 baud**:
 | Column | Meaning |
 |---|---|
 | `ms` | `millis()` since boot, not wall-clock time |
-| `temp_c` | filtered hotend temperature in Ã‚Â°C |
-| `setpoint_c` | target temperature in Ã‚Â°C |
-| `duty` | commanded heater output in percent, 0Ã¢â‚¬â€œ100 |
+| `temp_c` | filtered hotend temperature in °C |
+| `setpoint_c` | target temperature in °C |
+| `duty` | commanded heater output in percent, 0–100 |
 
 The stream is read-only and always on. Setpoints, mode changes, and manual
 duty are applied from the web cockpit or REST API; they are **not** sent over

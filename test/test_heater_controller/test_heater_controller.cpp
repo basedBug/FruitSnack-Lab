@@ -13,8 +13,10 @@
 #include <unity.h>
 
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
+#include "config/config.h"
 #include "control/heater_controller.h"
 #include "core/constants.h"
 #include "core/settings.h"
@@ -91,7 +93,8 @@ size_t logCount(LogLevel level, const char *needle) {
 static void test_begin_initial_state() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  controller.begin(benchSettings(), static_cast<uint8_t>(PIN_NTC),
+                   static_cast<uint8_t>(PIN_HEATER_PWM), 1000, 8);
 
   const core::State state = controller.state(0);
   TEST_ASSERT_EQUAL_UINT32(0, state.seq);
@@ -105,7 +108,12 @@ static void test_begin_initial_state() {
   TEST_ASSERT_TRUE(state.pwmReady);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 250.0f, state.maxTemperatureC);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 8.0f, state.gains.kp);
-  TEST_ASSERT_TRUE(logCount(LogLevel::Info, "control: ntc=GPIO2 heater=GPIO21") == 1);
+  char expected[64];
+  std::snprintf(expected, sizeof(expected),
+                "control: ntc=GPIO%u heater=GPIO%u",
+                static_cast<unsigned>(PIN_NTC),
+                static_cast<unsigned>(PIN_HEATER_PWM));
+  TEST_ASSERT_TRUE(logCount(LogLevel::Info, expected) == 1);
 }
 
 static void test_update_reports_healthy_state() {

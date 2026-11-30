@@ -15,7 +15,7 @@ Keep USB CDC enabled on both boards. With USB CDC disabled, `Serial` maps to UAR
 
 | Function | ESP32-S3 pin | Notes |
 |---|---|---|
-| NTC divider | GPIO2 | ADC1; 3V3 — 4.7 kΩ — GPIO2 — NTC — GND |
+| NTC divider | GPIO1 | ADC1; 3V3 — 4.7 kΩ — GPIO2 — NTC — GND |
 | Heater PWM | GPIO21 | 1 kHz, 8-bit LEDC; MOSFET gate or PWM-rated SSR |
 | UART console/telemetry | GPIO43 TX, GPIO44 RX | 921600 baud, 8N1 |
 | USB CDC | native USB | logs, flashing |
@@ -28,7 +28,7 @@ Keep USB CDC enabled on both boards. With USB CDC disabled, `Serial` maps to UAR
 The NTC is on the low side:
 
 ```text
-3V3 --- 4.7 kΩ ---+--- GPIO2
+3V3 --- 4.7 kΩ ---+--- GPIO1
                   |
                  NTC100K B3950
                   |
