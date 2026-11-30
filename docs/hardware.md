@@ -15,7 +15,7 @@ Keep USB CDC enabled on both boards. With USB CDC disabled, `Serial` maps to UAR
 
 | Function | ESP32-S3 pin | Notes |
 |---|---|---|
-| NTC divider | GPIO1 | ADC1; 3V3 — 4.7 kΩ — GPIO2 — NTC — GND |
+| NTC divider | GPIO1 | ADC1; 3V3 — 4.7 kΩ — GPIO1 — NTC — GND |
 | Heater PWM | GPIO21 | 1 kHz, 8-bit LEDC; MOSFET gate or PWM-rated SSR |
 | UART console/telemetry | GPIO43 TX, GPIO44 RX | 921600 baud, 8N1 |
 | USB CDC | native USB | logs, flashing |
@@ -40,6 +40,8 @@ With a 4.7 kΩ pull-up, room temperature sits near 3.15 V. The ESP32-S3 calibrat
 The `ntcPullupOhms` setting and `sensorOffsetC` calibration trim are set through the `config set` console command. Changing the pull-up on a future board revision to 22 kΩ would keep room temperature inside the calibrated range.
 
 An open NTC and a cold NTC both rail the ADC with the 4.7 kΩ divider. The thermal-runaway supervisor is the software protection for that case.
+
+The 4.7 kΩ pull-up must stay connected to the ADC pin when the thermistor is unplugged. If the pull-up is removed with the sensor, the pin floats and the ADC reports a plausible temperature instead of a fault - an undetectable sensor loss. With the pull-up in place, an unplugged thermistor rails the ADC and reports `sensor-open`.
 
 ## Heater output
 
@@ -70,7 +72,7 @@ If an external 5 V WS2812 strip is used later, add a 330 Ω series resistor, a 1
 ## Safety limitations
 
 - Both firmware tasks are subscribed to the task watchdog (5 s, `CONFIG_ESP_TASK_WDT_TIMEOUT_S`). A hung control task used to leave the LEDC output at its last duty with no supervision at all; now the hang is bounded to about 5 s plus the reboot gap before the gate pull-down takes over. The status LED and a one-second stale warning precede the reset. The gate pull-down is the final protection.
-- The 4.7 kΩ divider cannot distinguish an open NTC from a cold NTC. The thermal-runaway supervisor covers this in PID and Manual modes; the gate pull-down is the final protection.
+- The 4.7 kΩ divider cannot distinguish an open NTC from a cold NTC. The thermal-runaway supervisor covers this in PID and Manual modes; the gate pull-down is the final protection. A thermistor unplugged while its pull-up leaves with it would instead float the ADC input and read as a plausible temperature, so the pull-up must stay on the controller side of the removable connection.
 - The setup AP is open and the API has no authentication. Run the device on a trusted network.
 
 Faults are announced on the console and the log ring (dashboard console, `GET /api/logs`) as they trip and clear. Runaway and PWM failure announce once and latch until reboot; overtemp announces its trip and, later, its clear around the 5 °C hysteresis; sensor faults announce each transition. Because the sensor-fault kind is recomputed every cycle, one failing sensor can swap directly between short, open and range — the log then names the new fault without a clearing line for the old one.

@@ -60,12 +60,19 @@ firmware reports the same value as `control.output` in `/api/state`.
 The logger sends ETX (`0x03`) when it opens the port, so it always returns a
 firmware left in binary mode by a Simulink run to the normal ASCII stream.
 
+Opening the port pulses the bridge's auto-reset line: the controller reboots
+when a capture starts. MATLAB's `serialport` exposes no DTR/RTS control, so
+the pulse cannot be suppressed from the script. The controller comes up in
+mode off (modes are not persisted) and the stream begins after boot - start
+the logger first, wait for the dashboard to answer again (about 8 s), then
+re-enable the mode.
+
 ## Binary probe
 
 `serial_probe("COM9")` opens the UART port, sends STX every 0.5 s until a frame
 arrives, prints up to three decoded `0xAA 0x55` frames, and sends ETX on exit.
-The retry matters because opening the port can reset the ESP32, and a single
-STX sent during boot would be lost. Use it to verify the firmware stream
+The retry matters because opening the port resets the ESP32 (see the capture
+workflow above), and a single STX sent during boot would be lost. Use it to verify the firmware stream
 independently of Simulink. Close any monitor or logger first.
 
 ## Live Simulink scopes
