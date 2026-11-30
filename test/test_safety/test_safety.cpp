@@ -1,5 +1,6 @@
 #include <unity.h>
 
+#include "core/constants.h"
 #include "core/safety.h"
 
 void setUp() {}
@@ -140,7 +141,7 @@ static void test_safety_runaway_demand_gates() {
   safety.evaluate(input);  // disarm
   input.outputPct = 100.0f;
   safety.evaluate(input);  // re-armed at t=30 s
-  input.nowMs = 60000;
+  input.nowMs = core::kRunawayPidWindowMs;
   TEST_ASSERT_EQUAL(static_cast<int>(core::FaultReason::None),
                     static_cast<int>(safety.evaluate(input)));  // re-armed window still open
   input.nowMs = 90000;

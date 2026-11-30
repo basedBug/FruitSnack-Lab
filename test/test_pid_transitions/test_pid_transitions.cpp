@@ -8,6 +8,7 @@
 
 #include "QuickPID.h"
 #include "control/pid_controller.h"
+#include "core/constants.h"
 #include "core/types.h"
 
 // Definition lives in the Arduino.h shim; QuickPID.o carries it into every
@@ -18,6 +19,8 @@ void setUp() {}
 void tearDown() {}
 
 static constexpr uint32_t kCycleUs = 50000;
+static_assert(kCycleUs == core::kControlPeriodMs * 1000u,
+              "one tick is exactly one control period");
 
 static void tick() { g_mockMicros += kCycleUs; }
 

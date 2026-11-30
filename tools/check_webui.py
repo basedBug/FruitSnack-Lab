@@ -10,7 +10,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 DATA = ROOT / "data"
-PARTITION_BYTES = 0x1F0000
 
 
 def fail(message: str) -> None:
@@ -18,7 +17,19 @@ def fail(message: str) -> None:
     sys.exit(1)
 
 
+def storage_partition_bytes() -> int:
+    """Read the LittleFS partition size from partitions.csv (single source)."""
+    partitions = ROOT / "partitions.csv"
+    for line in partitions.read_text(encoding="utf-8").splitlines():
+        fields = [field.strip() for field in line.split(",")]
+        if len(fields) >= 5 and fields[0] == "storage" and fields[1] == "data":
+            return int(fields[4], 0)
+    fail("partitions.csv has no storage partition")
+    raise AssertionError("unreachable")
+
+
 def main() -> int:
+    partition_bytes = storage_partition_bytes()
     html = (WEB / "index.html").read_text(encoding="utf-8")
     html_ids = set(re.findall(r'id="([^"]+)"', html))
 
@@ -51,11 +62,11 @@ def main() -> int:
             fail(f"built asset missing: {target.relative_to(ROOT)}")
 
     total = sum(path.stat().st_size for path in DATA.rglob("*") if path.is_file())
-    if total > PARTITION_BYTES:
-        fail(f"dashboard payload {total} bytes exceeds partition {PARTITION_BYTES} bytes")
+    if total > partition_bytes:
+        fail(f"dashboard payload {total} bytes exceeds partition {partition_bytes} bytes")
 
     print(f"dashboard ids checked: {len(used_ids)} used, {len(html_ids)} defined")
-    print(f"dashboard payload: {total} bytes / {PARTITION_BYTES} bytes")
+    print(f"dashboard payload: {total} bytes / {partition_bytes} bytes")
     print("OK: dashboard references and payload are valid")
     return 0
 

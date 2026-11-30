@@ -192,7 +192,7 @@ static void test_boot_connect_resolves_and_loss_keeps_retrying() {
   TEST_ASSERT_TRUE(logHas(LogLevel::Warn, "link lost"));
 
   const uint32_t begins = g_mockWifiBeginCalls;
-  advance(5000);  // first backoff window elapses -> retry
+  advance(WIFI_RETRY_INTERVAL_MS);  // first backoff window elapses -> retry
   TEST_ASSERT_EQUAL_UINT32(begins + 1, g_mockWifiBeginCalls);
   TEST_ASSERT_EQUAL_INT((int)core::WifiState::Connecting, (int)g_wifi->state());
 }
@@ -252,6 +252,16 @@ static void test_empty_credentials_go_straight_to_ap() {
   TEST_ASSERT_EQUAL_UINT32(0, g_mockWifiBeginCalls);
 }
 
+// The retry schedule doubles from WIFI_RETRY_INTERVAL_MS and clamps at
+// WIFI_MAX_RETRY_MS, exactly like scheduleRetry in wifi_service.cpp.
+static uint32_t backoffGap(int step) {
+  uint32_t gap = WIFI_RETRY_INTERVAL_MS;
+  for (int i = 0; i < step && gap < WIFI_MAX_RETRY_MS; ++i) {
+    gap *= 2;
+  }
+  return gap > WIFI_MAX_RETRY_MS ? WIFI_MAX_RETRY_MS : gap;
+}
+
 static void test_retry_backoff_doubles_then_clamps() {
   g_wifi->begin(credSettings("benchnet"));
 
@@ -265,7 +275,10 @@ static void test_retry_backoff_doubles_then_clamps() {
   // always "a startSta just happened (connecting_) or a link just died",
   // and the first tick fires the failure branch.
   g_mockWifiStatus = WL_CONNECT_FAILED;
-  const uint32_t expected[6] = {5000, 10000, 20000, 40000, 60000, 60000};
+  uint32_t expected[6];
+  for (int i = 0; i < 6; ++i) {
+    expected[i] = backoffGap(i);
+  }
   uint32_t gaps[6] = {0, 0, 0, 0, 0, 0};
 
   for (int i = 0; i < 6; ++i) {

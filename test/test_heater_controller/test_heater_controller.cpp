@@ -28,8 +28,12 @@ void tearDown() {}
 
 namespace {
 
-constexpr uint32_t kStepMs = 50;  // == kControlPeriodMs
-constexpr uint64_t kStepUs = 50000;
+constexpr uint32_t kStepMs = core::kControlPeriodMs;
+constexpr uint64_t kStepUs = static_cast<uint64_t>(kStepMs) * 1000u;
+static_assert(kStepMs == core::kControlPeriodMs,
+              "the suite steps exactly one control period");
+static_assert(kStepUs == static_cast<uint64_t>(core::kControlPeriodMs) * 1000u,
+              "the microsecond clock and the millisecond step must agree");
 
 struct Probe {
   float millivolts;
@@ -49,6 +53,16 @@ core::Settings benchSettings(float kp = 8.0f, float ki = 0.2f, float kd = 40.0f)
   settings.outputLimitPct = 100.0f;
   settings.gains = core::PidGains{kp, ki, kd};
   return settings;
+}
+
+// Every test drives the controller with the build-time wiring, so a pin or
+// PWM change in config/config.h flows into the suite instead of leaving a
+// stale literal behind.
+void beginBench(HeaterController &controller,
+                const core::Settings &settings = benchSettings()) {
+  controller.begin(settings, static_cast<uint8_t>(PIN_NTC),
+                   static_cast<uint8_t>(PIN_HEATER_PWM), HEATER_PWM_FREQ_HZ,
+                   HEATER_PWM_BITS);
 }
 
 void prime(const Probe &probe = kHealthy) {
@@ -94,7 +108,8 @@ static void test_begin_initial_state() {
   prime();
   HeaterController controller;
   controller.begin(benchSettings(), static_cast<uint8_t>(PIN_NTC),
-                   static_cast<uint8_t>(PIN_HEATER_PWM), 1000, 8);
+                   static_cast<uint8_t>(PIN_HEATER_PWM), HEATER_PWM_FREQ_HZ,
+                   HEATER_PWM_BITS);
 
   const core::State state = controller.state(0);
   TEST_ASSERT_EQUAL_UINT32(0, state.seq);
@@ -119,7 +134,7 @@ static void test_begin_initial_state() {
 static void test_update_reports_healthy_state() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
 
   step(controller, kStepMs);
   const core::State state = controller.state(kStepMs);
@@ -138,7 +153,7 @@ static void test_update_reports_healthy_state() {
 static void test_loop_hz_window() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
 
   // 20 updates at exact 50 ms spacing: the 1 s window closes at t=1000.
   for (uint32_t t = kStepMs; t <= 1000; t += kStepMs) {
@@ -150,7 +165,7 @@ static void test_loop_hz_window() {
 static void test_mode_refused_without_pwm() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   g_mockHeater.ready = false;
 
   step(controller, kStepMs);
@@ -168,7 +183,7 @@ static void test_mode_refused_without_pwm() {
 static void test_mode_refused_under_sensor_fault() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Pid));
 
   g_mockAdc = {kShort.millivolts, kShort.raw};
@@ -180,7 +195,7 @@ static void test_mode_refused_under_sensor_fault() {
 static void test_mode_off_always_allowed() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Pid));
 
   g_mockAdc = {kShort.millivolts, kShort.raw};
@@ -200,7 +215,7 @@ static void test_mode_off_always_allowed() {
 static void test_pid_drives_within_output_limit() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Pid));
 
   step(controller, kStepMs);
@@ -224,7 +239,7 @@ static void test_pid_drives_within_output_limit() {
 static void test_output_limit_zero_pins_drive() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Pid));
   step(controller, kStepMs);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, controller.state(kStepMs).outputPct);
@@ -248,7 +263,7 @@ static void test_output_limit_zero_pins_drive() {
 static void test_manual_duty_and_off() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Manual));
   controller.handle(valueCommand(core::Command::Type::SetManualDuty, 55.5f));
 
@@ -270,7 +285,7 @@ static void test_manual_duty_and_off() {
 static void test_heater_on_at_single_count() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Manual));
 
   // 0.2 % of 255 rounds to one count: the heater is genuinely on.
@@ -289,7 +304,7 @@ static void test_heater_on_at_single_count() {
 static void test_setpoint_clamps() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
 
   controller.handle(valueCommand(core::Command::Type::SetSetpoint, 999.0f));
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 250.0f, controller.state(0).setpointC);
@@ -304,7 +319,7 @@ static void test_setpoint_clamps() {
 static void test_setgains_sanitizes_and_applies() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
 
   core::Command gains;
   gains.type = core::Command::Type::SetGains;
@@ -318,7 +333,7 @@ static void test_setgains_sanitizes_and_applies() {
 static void test_sensor_fault_cuts_and_announces() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Pid));
   step(controller, kStepMs);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, controller.state(kStepMs).outputPct);
@@ -348,7 +363,7 @@ static void test_sensor_fault_cuts_and_announces() {
 static void test_sensor_supersession_announces_new_kind_only() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Pid));
 
   g_mockAdc = {kShort.millivolts, kShort.raw};
@@ -369,7 +384,7 @@ static void test_sensor_supersession_announces_new_kind_only() {
 static void test_overtemp_latches_and_clears() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Pid));
   step(controller, kStepMs);
 
@@ -409,15 +424,16 @@ static void test_overtemp_latches_and_clears() {
 static void test_runaway_latches_in_pid() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Pid));
 
   // Flat 150 C, setpoint 200, full output: demanding heat that never comes.
   bool tripped = false;
   bool midWindowClean = false;
-  for (uint32_t t = kStepMs; t <= 60100; t += kStepMs) {
+  for (uint32_t t = kStepMs; t <= core::kRunawayPidWindowMs + 2 * kStepMs;
+       t += kStepMs) {
     step(controller, t);
-    if (t == 30000) {
+    if (t == core::kRunawayPidWindowMs / 2) {
       midWindowClean =
           controller.state(t).fault == core::FaultReason::None;
     }
@@ -431,9 +447,10 @@ static void test_runaway_latches_in_pid() {
   TEST_ASSERT_TRUE(logCount(LogLevel::Warn, "fault: runaway") == 1);
 
   // Latched: further updates keep the fault, and mode changes are refused.
-  step(controller, 60150);
+  step(controller, core::kRunawayPidWindowMs + 3 * kStepMs);
   TEST_ASSERT_EQUAL(static_cast<int>(core::FaultReason::Runaway),
-                    static_cast<int>(controller.state(60150).fault));
+                    static_cast<int>(controller.state(
+                        core::kRunawayPidWindowMs + 3 * kStepMs).fault));
   TEST_ASSERT_TRUE(logCount(LogLevel::Warn, "fault: runaway") == 1);
   controller.handle(modeCommand(core::Mode::Pid));
   TEST_ASSERT_TRUE(logCount(LogLevel::Warn, "mode refused: runaway") == 1);
@@ -444,7 +461,7 @@ static void test_runaway_latches_in_pid() {
 static void test_manual_runaway_latches() {
   prime(kCool);
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Manual));
   controller.handle(valueCommand(core::Command::Type::SetManualDuty, 100.0f));
 
@@ -452,7 +469,8 @@ static void test_manual_runaway_latches() {
   // Arming happens one cycle after the mode change (safety sees the output
   // of the previous cycle), so the window closes just past 300 s.
   bool tripped = false;
-  for (uint32_t t = kStepMs; t <= 300200; t += kStepMs) {
+  for (uint32_t t = kStepMs;
+       t <= core::kRunawayManualWindowMs + 4 * kStepMs; t += kStepMs) {
     step(controller, t);
     if (controller.state(t).fault == core::FaultReason::Runaway) {
       tripped = true;
@@ -466,7 +484,7 @@ static void test_manual_runaway_latches() {
 static void test_pwm_failure_and_sensor_priority() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Pid));
   step(controller, kStepMs);
 
@@ -491,7 +509,7 @@ static void test_apply_settings_bumpless_mid_hold() {
   prime();
   core::Settings settings = benchSettings(0.2f, 0.5f, 0.0f);
   HeaterController controller;
-  controller.begin(settings, 2, 21, 1000, 8);
+  beginBench(controller, settings);
   controller.handle(modeCommand(core::Mode::Pid));
 
   // Build the integrator at ~150 C with a 50-degree error. QuickPID scales
@@ -532,7 +550,7 @@ static void test_apply_settings_bumpless_mid_hold() {
 static void test_phase_boundaries() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Pid));
 
   controller.handle(valueCommand(core::Command::Type::SetSetpoint, 151.5f));
@@ -568,7 +586,7 @@ static void test_phase_boundaries() {
 static void test_state_snapshot_all_fields() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Pid));
   step(controller, kStepMs);
 
@@ -611,24 +629,28 @@ static void test_state_snapshot_all_fields() {
 static void test_telemetry_gating_and_content() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
 
-  // First update pushes immediately, then every 100 ms.
-  for (uint32_t t = kStepMs; t <= 300; t += kStepMs) {
+  // First update pushes immediately, then once per telemetry period.
+  constexpr uint32_t kEnd = kStepMs + 2 * core::kTelemetryPeriodMs;
+  for (uint32_t t = kStepMs; t <= kEnd; t += kStepMs) {
     step(controller, t);
   }
   core::Sample samples[10];
   TEST_ASSERT_EQUAL_UINT32(3, controller.copyTelemetryRecent(samples, 10));
-  TEST_ASSERT_EQUAL_UINT32(50, samples[0].tMs);
-  TEST_ASSERT_EQUAL_UINT32(150, samples[1].tMs);
-  TEST_ASSERT_EQUAL_UINT32(250, samples[2].tMs);
+  TEST_ASSERT_EQUAL_UINT32(kStepMs, samples[0].tMs);
+  TEST_ASSERT_EQUAL_UINT32(kStepMs + core::kTelemetryPeriodMs, samples[1].tMs);
+  TEST_ASSERT_EQUAL_UINT32(kStepMs + 2 * core::kTelemetryPeriodMs,
+                           samples[2].tMs);
   TEST_ASSERT_FLOAT_WITHIN(1.0f, 150.0f, samples[2].temperatureC);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, samples[2].setpointC);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, samples[2].outputPct);
 
   // The dashboard resync window: only strictly newer samples.
-  TEST_ASSERT_EQUAL_UINT32(2, controller.copyTelemetrySince(100, samples, 10));
-  TEST_ASSERT_EQUAL_UINT32(150, samples[0].tMs);
+  TEST_ASSERT_EQUAL_UINT32(
+      2, controller.copyTelemetrySince(core::kTelemetryPeriodMs, samples, 10));
+  TEST_ASSERT_EQUAL_UINT32(kStepMs + core::kTelemetryPeriodMs,
+                           samples[0].tMs);
   // since == 0 asks for the newest window, not the whole ring.
   TEST_ASSERT_EQUAL_UINT32(3, controller.copyTelemetrySince(0, samples, 10));
 
@@ -639,23 +661,30 @@ static void test_telemetry_gating_and_content() {
 static void test_telemetry_ring_wrap() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
 
-  // 1250 pushes at 250 ms spacing (comfortably above the 100 ms gate):
-  // the ring keeps the newest 1200.
-  for (uint32_t i = 0; i < 1250; ++i) {
-    step(controller, 50 + i * 250);
+  // One push per step, at twice the telemetry gate so every step records.
+  // The ring keeps the newest core::kTelemetryCapacity samples.
+  constexpr uint32_t kSpacing = 2 * core::kTelemetryPeriodMs;
+  constexpr uint32_t kPushes = core::kTelemetryCapacity + 50;
+  for (uint32_t i = 0; i < kPushes; ++i) {
+    step(controller, kStepMs + i * kSpacing);
   }
   core::Sample samples[core::kTelemetryCapacity];
-  TEST_ASSERT_EQUAL_UINT32(1200, controller.copyTelemetryRecent(samples, 1250));
-  TEST_ASSERT_EQUAL_UINT32(12550, samples[0].tMs);
-  TEST_ASSERT_EQUAL_UINT32(1199, controller.copyTelemetrySince(12550, samples, 1250));
+  TEST_ASSERT_EQUAL_UINT32(core::kTelemetryCapacity,
+                           controller.copyTelemetryRecent(samples, kPushes));
+  const uint32_t oldest =
+      kStepMs + (kPushes - core::kTelemetryCapacity) * kSpacing;
+  TEST_ASSERT_EQUAL_UINT32(oldest, samples[0].tMs);
+  TEST_ASSERT_EQUAL_UINT32(core::kTelemetryCapacity - 1,
+                           controller.copyTelemetrySince(oldest, samples,
+                                                         kPushes));
 }
 
 static void test_same_mode_is_a_noop() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
 
   controller.handle(modeCommand(core::Mode::Pid));
   controller.handle(modeCommand(core::Mode::Pid));
@@ -665,12 +694,12 @@ static void test_same_mode_is_a_noop() {
 static void test_rebegin_resets_everything() {
   prime();
   HeaterController controller;
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   controller.handle(modeCommand(core::Mode::Pid));
   step(controller, kStepMs);
   controller.handle(modeCommand(core::Mode::Off));
 
-  controller.begin(benchSettings(), 2, 21, 1000, 8);
+  beginBench(controller);
   const core::State state = controller.state(0);
   TEST_ASSERT_EQUAL(static_cast<int>(core::Mode::Off), static_cast<int>(state.mode));
   TEST_ASSERT_EQUAL(static_cast<int>(core::Phase::Off), static_cast<int>(state.phase));

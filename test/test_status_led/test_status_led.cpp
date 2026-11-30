@@ -1,3 +1,7 @@
+// The timestamps below sample specific phases of the breath periods, which
+// are private to status_led.cpp. If a period constant changes there, these
+// probes land on a different phase of the wave - re-check the expected color
+// values together with the constant.
 #include <unity.h>
 
 #include "platform/status_led.h"

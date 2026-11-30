@@ -5,12 +5,14 @@
 #include <filesystem>
 #include <string>
 
+#include "config/config.h"
+#include "core/constants.h"
 #include "core/uart_frames.h"
 
 namespace sim {
 namespace {
 
-constexpr uint32_t kPeriodMs = 100;  // matches core::kTelemetryPeriodMs (10 Hz)
+constexpr uint32_t kPeriodMs = core::kTelemetryPeriodMs;  // the stream cadence
 constexpr uint32_t kDurationMs = 180000;
 constexpr float kAmbientC = 24.0f;
 constexpr float kSetpointC = 200.0f;
@@ -55,7 +57,6 @@ struct Scenario {
 // Console-style log lines exactly as the firmware mirror emits them on the
 // same port. The MATLAB line filter must reject these.
 const char *const kLogLines[] = {
-    "[      12] I control: ntc=GPIO1 heater=GPIO21 pwm=1000Hz/8bit",
     "[      30] I web: listening on fruitsnack.local",
     "[    2045] W wifi: reconnect requested",
     "[   10250] I settings saved",
@@ -81,6 +82,14 @@ Result generate(const char *outDir) {
   // Binary mode opens with STX, exactly like the firmware console toggle.
   fputc(0x02, binary);
 
+  // The boot log line reports the build-time wiring, like the firmware.
+  char controlLine[80];
+  snprintf(controlLine, sizeof(controlLine),
+           "[      12] I control: ntc=GPIO%d heater=GPIO%d pwm=%luHz/%ubit",
+           static_cast<int>(PIN_NTC), static_cast<int>(PIN_HEATER_PWM),
+           static_cast<unsigned long>(HEATER_PWM_FREQ_HZ),
+           static_cast<unsigned>(HEATER_PWM_BITS));
+
   Scenario scenario;
   uint32_t frameIndex = 0;
 
@@ -95,7 +104,8 @@ Result generate(const char *outDir) {
     fwrite(line, 1, len, ascii);
     ++result.asciiLines;
     if (tMs % 2000 == 0) {
-      fprintf(ascii, "%s\n", kLogLines[(tMs / 2000) % 4]);
+      const uint32_t slot = (tMs / 2000) % 4;
+      fprintf(ascii, "%s\n", slot == 0 ? controlLine : kLogLines[slot - 1]);
       ++result.asciiLines;
     }
     // One truncated fragment ending in its own newline, as if a line was
