@@ -200,8 +200,8 @@ static void test_boot_connect_resolves_and_loss_keeps_retrying() {
 static void test_boot_deadline_takes_over_setup_ap() {
   g_wifi->begin(credSettings("benchnet"));
 
-  // Never connects; retries keep the STA side busy through the minute.
-  for (uint32_t t = 0; t < 60000; t += 1000) {
+  // Never connects; retries keep the STA side busy through the window.
+  for (uint32_t t = 0; t < WIFI_FALLBACK_AP_AFTER_MS; t += 1000) {
     advance(1000);
   }
 
@@ -209,7 +209,9 @@ static void test_boot_deadline_takes_over_setup_ap() {
   TEST_ASSERT_EQUAL_INT(WIFI_AP, g_mockWifiMode);
   TEST_ASSERT_EQUAL_UINT32(1, g_mockSoftApCalls);
   TEST_ASSERT_TRUE(
-      logHas(LogLevel::Warn, "wifi: no connection within 60 s, starting setup AP"));
+      logHas(LogLevel::Warn, "wifi: no connection within 30 s, starting setup AP"));
+  // The setup AP also publishes the hostname for mDNS.
+  TEST_ASSERT_EQUAL_UINT32(1, g_mockMdnsBegins);
 
   // AP mode is sticky: liveness passes with a nonzero softAP address.
   advance(30000);
@@ -253,7 +255,7 @@ static void test_empty_credentials_go_straight_to_ap() {
 static void test_retry_backoff_doubles_then_clamps() {
   g_wifi->begin(credSettings("benchnet"));
 
-  // Resolve the boot episode first so the 60 s deadline cannot interfere
+  // Resolve the boot episode first so the 30 s deadline cannot interfere
   // with the (up to 60 s) backoff waits below.
   g_mockWifiStatus = WL_CONNECTED;
   advance(1);
@@ -282,7 +284,7 @@ static void test_retry_backoff_doubles_then_clamps() {
 
 static void test_takeover_exit_via_reconnect() {
   g_wifi->begin(credSettings("benchnet"));
-  for (uint32_t t = 0; t < 60000; t += 1000) {
+  for (uint32_t t = 0; t < WIFI_FALLBACK_AP_AFTER_MS; t += 1000) {
     advance(1000);
   }
   TEST_ASSERT_EQUAL_INT((int)core::WifiState::Ap, (int)g_wifi->state());

@@ -66,6 +66,9 @@ void WifiService::startAp() {
     retryAtMs_ = millis() + 10000;
     gLogger.info("wifi: setup AP \"%s\" at http://%s/", WIFI_FALLBACK_AP_SSID,
                  WiFi.softAPIP().toString().c_str());
+    // Publish the hostname on the AP too: joining the setup network and
+    // typing fruitsnack.local is friendlier than memorizing 192.168.4.1.
+    startMdns();
   } else {
     retryAtMs_ = millis() + 10000;
     gLogger.error("wifi: setup AP failed to start, retrying");

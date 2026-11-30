@@ -131,7 +131,7 @@ pio test -e native
 
 ## Network and UI
 
-At boot the controller loads WiFi credentials from NVS. If none are stored — or if the stored network is unreachable for the first 60 seconds — it starts the open setup AP:
+At boot the controller loads WiFi credentials from NVS. If none are stored — or if the stored network is unreachable for the first 30 seconds — it starts the open setup AP:
 
 ```text
 SSID: FruitSnack-Setup
@@ -147,7 +147,7 @@ wifi reconnect
 wifi clear
 ```
 
-The setup AP is open. After `wifi set`, the device leaves AP mode and joins the configured network, so the browser will disconnect; reconnect at the new address. The same exit applies to the boot fallback: if the AP started because the stored network was unreachable, `wifi reconnect` (or saving new credentials) tears it down and retries. After a station connection, mDNS publishes `http://<hostname>.local/` (default `fruitsnack.local`).
+The setup AP is open. After `wifi set`, the device leaves AP mode and joins the configured network, so the browser will disconnect; reconnect at the new address. The same exit applies to the boot fallback: if the AP started because the stored network was unreachable, `wifi reconnect` (or saving new credentials) tears it down and retries. mDNS runs on the setup AP too, so `http://<hostname>.local/` (default `fruitsnack.local`) works there as well as on your station network.
 
 The dashboard has two views:
 

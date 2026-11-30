@@ -65,7 +65,7 @@ The onboard WS2812 is driven at low brightness (32/255). Its state machine and d
 | 6 | No network (setup AP or retrying) | Purple | Breath, ~1.6 s |
 | 7 | Idle, network up | Cyan | Breath, ~3 s |
 
-The ladder answers only "is anything wrong, is it doing something, is it ready, is the network up" - the dashboard and console carry the details. A stalled control loop shares the fault breath; `state.seq` in the API tells them apart. Startup reads: white boot flash, blue breath while connecting, then green (connected) or purple (still retrying, or the setup AP - no stored credentials, or a stored network unreachable for the first minute of boot). Idle is cyan - a cool color for a cool, dormant device - and the heater's life runs cyan → amber → green (idle, heating, at target).
+The ladder answers only "is anything wrong, is it doing something, is it ready, is the network up" - the dashboard and console carry the details. A stalled control loop shares the fault breath; `state.seq` in the API tells them apart. Startup reads: white boot flash, blue breath while connecting, then green (connected) or purple (still retrying, or the setup AP - no stored credentials, or a stored network unreachable for the first 30 seconds of boot). Idle is cyan - a cool color for a cool, dormant device - and the heater's life runs cyan → amber → green (idle, heating, at target).
 
 If an external 5 V WS2812 strip is used later, add a 330 Ω series resistor, a 100 µF bulk capacitor, a common ground and a 3.3 V → 5 V level shifter.
 
