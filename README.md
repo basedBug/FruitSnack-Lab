@@ -122,6 +122,8 @@ The native environment tests the control core (thermistor conversion/filtering, 
 
 The `native_sim` environment regenerates the MATLAB replay captures (`tools/sim/out/sim_ascii.txt` and `sim_binary.bin`) through the real `lib/core` frame formatters and sanity-asserts them; see [MATLAB and Simulink](#matlab-and-simulink).
 
+A dated record of what has been verified on real hardware lives in [docs/bench.md](docs/bench.md).
+
 On Windows the native compiler must be on `PATH`; the MSYS2 UCRT64 toolchain is known to work:
 
 ```powershell
