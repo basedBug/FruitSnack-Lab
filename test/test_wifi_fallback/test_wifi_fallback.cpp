@@ -208,8 +208,11 @@ static void test_boot_deadline_takes_over_setup_ap() {
   TEST_ASSERT_EQUAL_INT((int)core::WifiState::Ap, (int)g_wifi->state());
   TEST_ASSERT_EQUAL_INT(WIFI_AP, g_mockWifiMode);
   TEST_ASSERT_EQUAL_UINT32(1, g_mockSoftApCalls);
-  TEST_ASSERT_TRUE(
-      logHas(LogLevel::Warn, "wifi: no connection within 30 s, starting setup AP"));
+  char expected[96];
+  snprintf(expected, sizeof(expected),
+           "wifi: no connection within %u s, starting setup AP",
+           static_cast<unsigned>(WIFI_FALLBACK_AP_AFTER_MS / 1000));
+  TEST_ASSERT_TRUE(logHas(LogLevel::Warn, expected));
   // The setup AP also publishes the hostname for mDNS.
   TEST_ASSERT_EQUAL_UINT32(1, g_mockMdnsBegins);
 

@@ -164,10 +164,10 @@ The API is REST for writes and Server-Sent Events for live state, samples and lo
 
 - The heater output is driven low before LEDC attach.
 - Sensor short/open/range faults force the heater off and refuse heating modes.
-- The over-temperature latch clears only after the temperature falls below the limit minus 5 Â°C.
+- The over-temperature latch clears only after the temperature falls below the limit minus 5 °C.
 - The **thermal-runaway supervisor** catches a heater demand with no temperature response:
-  - PID: output â‰¥ 20 %, setpoint at least 5 Â°C above the reading, 60 s window, minimum 2 Â°C rise.
-  - Manual: output â‰¥ 50 %, temperature below 100 Â°C, 300 s window, minimum 5 Â°C rise.
+  - PID: output ≥ 20 %, setpoint at least 5 °C above the reading, 60 s window, minimum 2 °C rise.
+  - Manual: output ≥ 50 %, temperature below 100 °C, 300 s window, minimum 5 °C rise.
   - A trip latches until reboot and forces the heater off.
 - Both firmware tasks are subscribed to the framework's task watchdog (5 s). If a task hangs, it panics with a backtrace on the console and reboots the device, which cuts the output; the LED and a one-second stale warning precede it. The gate pull-down is the final protection.
 

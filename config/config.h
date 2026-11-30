@@ -49,6 +49,9 @@
 #define WIFI_CONNECT_TIMEOUT_MS 20000
 #define WIFI_RETRY_INTERVAL_MS 5000
 #define WIFI_MAX_RETRY_MS 60000
+// Retry cadence while serving the setup AP: the liveness restart and a failed
+// softAP start share it.
+#define WIFI_AP_RETRY_INTERVAL_MS 10000
 
 // Boot-only fallback: if the stored network is unreachable this long after
 // boot, the controller takes over with the setup AP so it stays usable.

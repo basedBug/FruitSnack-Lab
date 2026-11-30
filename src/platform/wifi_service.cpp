@@ -31,8 +31,9 @@ void WifiService::begin(const core::Settings &settings) {
     bootResolved_ = true;
     startAp();
   } else {
-    // Boot-only fallback: if the stored network is unreachable for the
-    // first minute, take over with the setup AP so the device stays usable.
+    // Boot-only fallback: if the stored network is still unreachable at the
+    // boot fallback deadline, take over with the setup AP so the device stays
+    // usable.
     bootFallbackAtMs_ = millis() + WIFI_FALLBACK_AP_AFTER_MS;
     startSta();
   }
@@ -63,14 +64,14 @@ void WifiService::startAp() {
   const bool ok = WiFi.softAP(WIFI_FALLBACK_AP_SSID);
   if (ok) {
     WiFi.softAPsetHostname(hostname_.c_str());
-    retryAtMs_ = millis() + 10000;
+    retryAtMs_ = millis() + WIFI_AP_RETRY_INTERVAL_MS;
     gLogger.info("wifi: setup AP \"%s\" at http://%s/", WIFI_FALLBACK_AP_SSID,
                  WiFi.softAPIP().toString().c_str());
     // Publish the hostname on the AP too: joining the setup network and
     // typing fruitsnack.local is friendlier than memorizing 192.168.4.1.
     startMdns();
   } else {
-    retryAtMs_ = millis() + 10000;
+    retryAtMs_ = millis() + WIFI_AP_RETRY_INTERVAL_MS;
     gLogger.error("wifi: setup AP failed to start, retrying");
   }
 }
@@ -99,7 +100,7 @@ void WifiService::loop(uint32_t nowMs) {
 
   if (apMode_) {
     if (nowMs >= retryAtMs_) {
-      retryAtMs_ = nowMs + 10000;
+      retryAtMs_ = nowMs + WIFI_AP_RETRY_INTERVAL_MS;
       if (WiFi.softAPIP() == IPAddress(0, 0, 0, 0)) {
         gLogger.warn("wifi: setup AP is not running, retrying");
         startAp();

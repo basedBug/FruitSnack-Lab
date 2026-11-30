@@ -4,7 +4,9 @@
 // own code — the same code the UART console and the web console run.
 #include <unity.h>
 
+#include <cstdio>
 #include <cstring>
+#include <string>
 
 #include "app/command_router.h"
 #include "config/config.h"
@@ -427,12 +429,14 @@ static void test_sensor_format() {
 }
 
 static void test_info_format() {
-  assertReply(
-      "info", true,
-      "FruitSnack 2.0.0\n"
+  char banner[64];
+  snprintf(banner, sizeof(banner), "%s %s\n", FW_NAME, FW_VERSION);
+  const std::string text =
+      std::string(banner) +
       "chip=ESP32-S3 heap=180000 min=150000 flash=8388608 psram=2097152\n"
       "uptime=123456 ms ip=192.168.1.50 host=fruitsnack wifi=connected "
-      "rssi=-54");
+      "rssi=-54";
+  assertReply("info", true, text.c_str());
 }
 
 static void test_graph_csv_format() {
