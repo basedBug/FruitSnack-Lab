@@ -1,18 +1,19 @@
-# Live Simulink scopes
+# Live Simulink scope
 
 This folder builds a Simulink model that reads the FruitSnack UART telemetry
-and displays two live, scrolling scopes:
+and displays one live, scrolling scope with two stacked displays:
 
-- **Temperature** — process value and setpoint, in °C, with a legend and
-  auto-scaling axes
-- **Duty** — heater output in percent, 0–100, with a legend and auto-scaling axes
+- **Top plot** — PV (process value) and SP (setpoint), in °C, with a legend
+  and auto-scaling axes
+- **Bottom plot** — CV (controller value), the heater output in percent,
+  0–100, with a legend and auto-scaling axes
 
 It uses a standard **MATLAB System** block with `serialport` from Instrument
 Control Toolbox. It does **not** use the `instrumentblks` Simulink serial
 blocks, so it works even when that library is not installed.
 
 The model runs with **simulation pacing** enabled, so simulation time tracks
-wall time and the scopes scroll at the 10 Hz telemetry rate.
+wall time and the scope scrolls at the 10 Hz telemetry rate.
 
 ## Requirements
 
@@ -76,7 +77,7 @@ Use your UART COM port. The builder:
 - enables simulation pacing at 1x real time
 - creates `fruitsnack_live_scope` and opens it
 
-Press **Run**. The scopes open automatically. The Command Window prints the
+Press **Run**. The scope opens automatically. The Command Window prints the
 first frame, then one status line every 40 frames (10 s):
 
 ```text
@@ -97,14 +98,12 @@ the cable. It no longer silently falls back to a default port.
 
 ## Scope legends and axes
 
-The builder names the signals feeding the scopes, so the legends read:
+The builder names the signals feeding the scope, so the legend on the top
+display reads `PV` and `SP`, and the one on the bottom display reads `CV`.
 
-- **Temperature** — `Temperature` and `Setpoint`
-- **Duty** — `Duty`
+It configures the two stacked displays with:
 
-It also configures both scopes with:
-
-| Setting | Temperature | Duty |
+| Setting | Top: PV & SP | Bottom: CV |
 |---|---|---|
 | `YLimits` initial | `[0 300]` °C | `[0 100]` |
 | `AxesScaling` | `Auto` | `Auto` |
@@ -120,12 +119,12 @@ If you prefer stable, fixed axes, set `AxesScaling` to `Manual` on the Scope
 block after building; the initial limits above are already sensible.
 
 The legend labels come from the Simulink signal names, which is why the builder
-sets them on the `Demux → Scope` lines. R2022a's Scope block has no separate
+sets them on the lines feeding the scope. R2022a's Scope block has no separate
 `LegendLabels` property.
 
 ## Troubleshooting
 
-**The model runs far too fast and the scopes stay empty**
+**The model runs far too fast and the scope stays empty**
 
 The Source block is non-blocking, so without pacing Simulink executes the
 fixed-step loop as fast as MATLAB can run it. Simulation time races ahead of
@@ -161,7 +160,7 @@ cfg.AxesScaling = 'Auto';
 cfg.ShowLegend = true;
 
 cfg = get_param('fruitsnack_live_scope/Duty','ScopeConfiguration');
-cfg.YLimits = [0 255];
+cfg.YLimits = [0 100];
 cfg.AxesScaling = 'Auto';
 cfg.ShowLegend = true;
 ```
@@ -169,7 +168,7 @@ cfg.ShowLegend = true;
 Set `YLimits` before `AxesScaling`: assigning manual limits after `Auto` puts
 the scope back into `Manual` mode.
 
-**Scopes blank, all values NaN**
+**Scope blank, all values NaN**
 
 - Confirm the Source block `Port` is the **UART** COM port, not native USB.
 - Confirm nothing else owns the port (`pio device monitor`, MATLAB logger,

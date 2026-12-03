@@ -19,6 +19,10 @@ function build_live_scope(portName, varargin)
 %   payload, and typecasts it to four singles.  ETX (0x03) is sent when the
 %   simulation stops, restoring the ASCII telemetry used by fruitsnack_log.
 %
+%   The scope window has two stacked displays: PV (process value) and SP
+%   (setpoint) share the top plot, and CV (controller value) has the bottom
+%   plot.
+%
 %   Simulation pacing is enabled so simulation time tracks wall time.  Without
 %   it the non-blocking source lets Simulink run far faster than the 10 Hz
 %   device, and the scopes appear empty even when frames are arriving.
@@ -141,50 +145,50 @@ setIf([mdl '/Source'], {'SampleTime'}, num2str(dt));
 add_block('simulink/Signal Routing/Demux', [mdl '/Demux'], ...
     'Position', [250 110 270 190], 'Outputs', '4');
 
-add_block('simulink/Sinks/Scope', [mdl '/Temperature'], ...
-    'Position', [330 70 380 130]);
-set_param([mdl '/Temperature'], 'NumInputPorts', '2');
-add_block('simulink/Sinks/Scope', [mdl '/Duty'], ...
-    'Position', [330 170 380 230]);
+% One scope with two stacked displays: PV and SP reach the top display
+% through a Bus Creator so the legend keeps the individual signal names,
+% and CV gets the bottom display.  Two ports for two displays keeps the
+% port-to-display mapping one-to-one; extra ports would pile onto the last
+% display instead.
+add_block('simulink/Signal Routing/Bus Creator', [mdl '/PV_SP'], ...
+    'Position', [300 95 320 165], 'Inputs', '2');
+add_block('simulink/Sinks/Scope', [mdl '/Scope'], ...
+    'Position', [360 70 410 180]);
+set_param([mdl '/Scope'], 'NumInputPorts', '2');
 add_block('simulink/Sinks/To Workspace', [mdl '/Log'], ...
-    'Position', [330 270 410 310], ...
+    'Position', [360 260 440 300], ...
     'VariableName', 'fs_log', 'SaveFormat', 'Timeseries');
 add_block('simulink/Sinks/Display', [mdl '/Latest'], ...
-    'Position', [330 350 410 390]);
+    'Position', [360 340 440 380]);
 
 add_line(mdl, 'Source/1', 'Demux/1', 'autorouting', 'on');
 % The Scope legend uses the signal names, so name the three lines that feed
-% the scopes.  Without this the legend would show blank or generic entries.
-hTemp = add_line(mdl, 'Demux/2', 'Temperature/1', 'autorouting', 'on');
-set_param(hTemp, 'Name', 'Temperature');
-hSetpoint = add_line(mdl, 'Demux/3', 'Temperature/2', 'autorouting', 'on');
-set_param(hSetpoint, 'Name', 'Setpoint');
-hDuty = add_line(mdl, 'Demux/4', 'Duty/1', 'autorouting', 'on');
-set_param(hDuty, 'Name', 'Duty');
+% the scope.  Without this the legend would show blank or generic entries.
+hPV = add_line(mdl, 'Demux/2', 'PV_SP/1', 'autorouting', 'on');
+set_param(hPV, 'Name', 'PV');
+hSP = add_line(mdl, 'Demux/3', 'PV_SP/2', 'autorouting', 'on');
+set_param(hSP, 'Name', 'SP');
+hCV = add_line(mdl, 'Demux/4', 'Scope/2', 'autorouting', 'on');
+set_param(hCV, 'Name', 'CV');
+add_line(mdl, 'PV_SP/1', 'Scope/1', 'autorouting', 'on');
 add_line(mdl, 'Source/1', 'Log/1', 'autorouting', 'on');
 add_line(mdl, 'Source/1', 'Latest/1', 'autorouting', 'on');
 
-% Scroll rather than sweep, keep both scopes on the same time span, and open
-% them automatically when the simulation starts.
+% Scroll rather than sweep and open the scope automatically when the
+% simulation starts.
 try
-    set_param([mdl '/Temperature'], 'TimeSpan', num2str(timeSpan));
-    set_param([mdl '/Temperature'], 'TimeSpanOverrunAction', 'Scroll');
+    set_param([mdl '/Scope'], 'TimeSpan', num2str(timeSpan));
+    set_param([mdl '/Scope'], 'TimeSpanOverrunAction', 'Scroll');
 catch
 end
-try
-    set_param([mdl '/Duty'], 'TimeSpan', num2str(timeSpan));
-    set_param([mdl '/Duty'], 'TimeSpanOverrunAction', 'Scroll');
-catch
-end
-setIf([mdl '/Temperature'], {'OpenAtSimulationStart'}, 'on');
-setIf([mdl '/Duty'], {'OpenAtSimulationStart'}, 'on');
+setIf([mdl '/Scope'], {'OpenAtSimulationStart'}, 'on');
 
 % Legends come from the signal names set above.  YLimits is applied before
 % AxesScaling because setting manual limits after Auto flips the scope back
 % to Manual.  The initial limits show the full expected range, then Auto fits
 % the arriving data without pressing Scale Y-axis Limits.
-configureScope([mdl '/Temperature'], [0 300], 'Temperature (C)', 'Hotend temperature');
-configureScope([mdl '/Duty'], [0 100], 'Duty (%)', 'Heater output');
+configureScope([mdl '/Scope'], {[0 300], [0 100]}, ...
+    {'Temperature (C)', 'Duty (%)'}, {'PV & SP (C)', 'CV (%)'});
 
 set_param(mdl, 'Solver', 'FixedStepDiscrete');
 set_param(mdl, 'FixedStep', num2str(dt));
@@ -216,27 +220,34 @@ end
 
 fprintf('Model %s is ready.\n', mdl);
 fprintf('  Port: %s    Baud: 921600    Sample time: %.2f s\n', portName, dt);
-fprintf('  Pacing: 1x real time. The scopes advance with wall time.\n');
+fprintf('  Pacing: 1x real time. The scope advances with wall time.\n');
 fprintf('  Press Run. The Source block retries STX until frames arrive.\n');
 fprintf('  Stop, then run fruitsnack_log once (or send 0x03) to restore ASCII.\n');
 end
 
-function configureScope(blk, yLimits, yLabel, titleText)
-%CONFIGURESCOPE  Add a legend and readable, auto-scaling axes.
+function configureScope(blk, yLimits, yLabels, titles)
+%CONFIGURESCOPE  Stack the displays and add legends and readable,
+% auto-scaling axes.  YLIMITS, YLABELS and TITLES are cell arrays with one
+% entry per display, ordered top to bottom.
 cfg = get_param(blk, 'ScopeConfiguration');
-cfg.ActiveDisplay = 1;
-cfg.YLimits = yLimits;
-cfg.ShowLegend = true;
-cfg.YLabel = yLabel;
-cfg.Title = titleText;
-cfg.TimeUnits = 'Seconds';
+cfg.LayoutDimensions = [numel(yLimits) 1];
 
-% Set this last: assigning YLimits after AxesScaling forces Manual mode.
-cfg.AxesScaling = 'Auto';
+for i = 1:numel(yLimits)
+    cfg.ActiveDisplay = num2str(i);
+    cfg.YLimits = yLimits{i};
+    cfg.ShowLegend = true;
+    cfg.YLabel = yLabels{i};
+    cfg.Title = titles{i};
+    cfg.TimeUnits = 'Seconds';
 
-if ~strcmpi(cfg.AxesScaling, 'Auto')
-    warning('build_live_scope:scopeScaling', ...
-        'Could not enable auto-scaling on %s; use Scale Y-axis Limits manually.', blk);
+    % Set this last: assigning YLimits after AxesScaling forces Manual mode.
+    cfg.AxesScaling = 'Auto';
+
+    if ~strcmpi(cfg.AxesScaling, 'Auto')
+        warning('build_live_scope:scopeScaling', ...
+            'Could not enable auto-scaling on %s display %d; use Scale Y-axis Limits manually.', ...
+            blk, i);
+    end
 end
 end
 
