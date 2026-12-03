@@ -68,7 +68,7 @@ export class ChartView {
   resize(): void {
     if (!this.el || !this.plot) return;
     const width = Math.max(1, Math.round(this.el.clientWidth));
-    const height = Math.max(180, Math.round(this.el.clientHeight || 240));
+    const height = Math.max(260, Math.round(this.el.clientHeight || 340));
     if (width < 2) return;
     this.plot.setSize({ width, height });
   }
@@ -205,10 +205,41 @@ export class ChartView {
     this.plot.setData([x, temperature, setpoint, output] as uPlot.AlignedData);
   }
 
+  // The temperature axis fits the visible band instead of always spanning
+  // 0..maxTemperature, so low-temperature detail is not flattened into a
+  // strip. The band is quantized to 5 degC steps and padded to keep the
+  // 10 Hz redraws from jittering the scale.
+  private tempRange(): [number, number] {
+    const limit = Math.max(1, this.maxTemperature);
+    let lo = Number.POSITIVE_INFINITY;
+    let hi = Number.NEGATIVE_INFINITY;
+    for (const sample of this.samples) {
+      if (sample.t / 1000 < this.xMin) continue;
+      for (const value of [sample.temp, sample.sp]) {
+        if (typeof value === 'number' && Number.isFinite(value)) {
+          if (value < lo) lo = value;
+          if (value > hi) hi = value;
+        }
+      }
+    }
+    if (lo === Number.POSITIVE_INFINITY) return [0, limit];
+
+    if (hi - lo < 20) {
+      const mid = (lo + hi) / 2;
+      lo = mid - 10;
+      hi = mid + 10;
+    }
+    const pad = Math.max(5, (hi - lo) * 0.15);
+    lo = Math.max(0, Math.floor((lo - pad) / 5) * 5);
+    hi = Math.min(limit, Math.ceil((hi + pad) / 5) * 5);
+    if (hi <= lo) return [0, limit];
+    return [lo, hi];
+  }
+
   private options(): uPlot.Options {
     return {
       width: 640,
-      height: 240,
+      height: 340,
       padding: [10, 8, 2, 2],
       legend: { show: false },
       cursor: {
@@ -222,7 +253,7 @@ export class ChartView {
       },
       scales: {
         x: { time: false, range: () => [this.xMin, this.xMax] },
-        temp: { range: () => [0, Math.max(1, this.maxTemperature)] },
+        temp: { range: () => this.tempRange() },
         out: { range: () => [0, 100] },
       },
       axes: [

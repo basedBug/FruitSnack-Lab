@@ -353,7 +353,7 @@ main {
 .dash-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 14px;
+  gap: 10px;
   align-items: stretch;
 }
 
@@ -371,14 +371,14 @@ main {
 .control-panel,
 .chart-panel,
 .telemetry-panel {
-  padding: 16px;
+  padding: 12px;
 }
 
 .hero-panel {
   display: flex;
   grid-column: span 7;
   flex-direction: column;
-  min-height: 318px;
+  min-height: 250px;
   overflow: hidden;
 }
 
@@ -392,7 +392,7 @@ main {
   display: flex;
   grid-column: span 8;
   flex-direction: column;
-  min-height: 330px;
+  min-height: 440px;
 }
 
 .telemetry-panel {
@@ -498,7 +498,7 @@ main {
 .temp-value {
   color: var(--text);
   font-family: var(--mono);
-  font-size: clamp(58px, 6.1vw, 92px);
+  font-size: clamp(52px, 5.2vw, 76px);
   font-variant-numeric: tabular-nums;
   font-weight: 420;
   letter-spacing: -0.075em;
@@ -1020,7 +1020,7 @@ body.has-fault .safety-state {
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
-  margin-top: 12px;
+  margin-top: 8px;
   color: var(--text-3);
   font-family: var(--mono);
   font-size: 9px;
@@ -1055,7 +1055,7 @@ body.has-fault .safety-state {
 .chart-wrap {
   position: relative;
   flex: 1;
-  min-height: 224px;
+  min-height: 300px;
   margin-top: 6px;
 }
 
@@ -1813,7 +1813,7 @@ body[data-conn="offline"] .live-badge .dot {
   }
 
   .chart-wrap {
-    height: 260px;
+    height: 300px;
     flex: 0 0 auto;
   }
 }
@@ -1937,7 +1937,7 @@ body[data-conn="offline"] .live-badge .dot {
   }
 
   .chart-wrap {
-    height: 230px;
+    height: 260px;
   }
 
   .console-shell {
