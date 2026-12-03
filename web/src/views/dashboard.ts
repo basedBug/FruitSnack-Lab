@@ -323,7 +323,6 @@ export class DashboardView {
       setText('dash-delta', '--');
       setText('dash-output', '--');
       setText('dash-raw', '--');
-      setText('dash-loop', '--');
       setText('rail-max', 'limit --');
       this.probeInline.textContent = '--';
       this.safetyText.textContent = 'Runaway guard armed';
@@ -365,7 +364,6 @@ export class DashboardView {
 
     setText('dash-output', state.control.pwmReady ? `${num(state.control.output, 1)} %` : '--');
     setText('dash-raw', rawTemperature === null ? '--' : `${num(rawTemperature, 2)} °C`);
-    setText('dash-loop', `${num(state.control.loopHz, 0)} Hz`);
     setText('rail-max', `max ${maximum.toFixed(0)} °C`);
 
     this.spMaxLabel.textContent = `max ${maximum.toFixed(0)} °C`;
@@ -401,7 +399,7 @@ export class DashboardView {
     } else if (state.control.mode === 'manual') {
       this.modeNote.textContent = 'Open-loop control. The runaway supervisor remains active.';
     } else if (state.control.mode === 'pid') {
-      this.modeNote.textContent = `Closed-loop control at ${num(state.control.loopHz, 0)} Hz.`;
+      this.modeNote.textContent = 'Closed-loop control.';
     } else {
       this.modeNote.textContent = 'Output is off. Select PID or Manual to heat.';
     }
@@ -456,7 +454,6 @@ export class DashboardView {
 
   private renderSystem(state: State): void {
     setText('sys-uptime', duration(state.uptime));
-    setText('sys-loop', `${num(state.control.loopHz, 0)} Hz`);
     setText('sys-heap', `${Math.round(state.system.freeHeap / 1024)} KiB`);
     setText('sys-wifi', state.system.wifi);
     setText('sys-ip', state.system.ip || '--');

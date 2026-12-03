@@ -334,7 +334,6 @@ class Simulator {
       ['info', 'mock controller online'],
       ['info', 'NVS settings loaded'],
       ['info', 'wifi connected · 192.168.1.42'],
-      ['info', 'control loop started at 20 Hz'],
       ['info', `mode: ${this.mode}`],
     ];
     if (this.fault !== 'none') {
