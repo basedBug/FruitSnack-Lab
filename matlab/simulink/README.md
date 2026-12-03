@@ -13,7 +13,9 @@ Control Toolbox. It does **not** use the `instrumentblks` Simulink serial
 blocks, so it works even when that library is not installed.
 
 The model runs with **simulation pacing** enabled, so simulation time tracks
-wall time and the scope scrolls at the 10 Hz telemetry rate.
+wall time and the scope scrolls in real time. It steps at 5 Hz by default and
+plots the latest frame each step; build with `"SampleTime", 0.1` to plot the
+full 10 Hz stream.
 
 ## Requirements
 
@@ -78,7 +80,7 @@ Use your UART COM port. The builder:
 - creates `fruitsnack_live_scope` and opens it
 
 Press **Run**. The scope opens automatically. The Command Window prints the
-first frame, then one status line every 40 frames (10 s):
+first frame:
 
 ```text
 FruitSnackSerialSource: first frame: t=184.25 s, temp=203.84 C, setpoint=205.00 C, duty=79
@@ -137,16 +139,26 @@ set_param('fruitsnack_live_scope','PacingRate','1')
 ```
 
 You can confirm the model was racing by checking the number of logged samples.
-The To Workspace block logs a 4x1 frame per step, so `fs_log.Data` is 4x1xN:
+The To Workspace block logs one 4x1 frame every 10 steps, so `fs_log.Data`
+is 4x1xN:
 
 ```matlab
 d = squeeze(fs_log.Data).';   % N x 4: seconds, temp, setpoint, duty
-size(d, 1)                    % samples; millions for a short run means racing
+size(d, 1)                    % logged samples; a huge count for a short run means racing
 d(1:5, :)
 fs_log.Time(1:5)              % simulation time for those samples
 ```
 
 Regenerate with the current `build_live_scope` to get the paced model.
+
+**The scope freezes for a moment, then fills the gap, then repeats**
+
+Frames are still arriving; the scope window is starving for repaints while
+the interpreted model loop runs. The builder defaults to a 5 Hz step rate
+to keep the loop light. If it still stutters, undock the scope window,
+close other figures, and keep the model diagram minimized (the Latest
+Display block repaints every step). `fs_log` records at a decimated rate
+regardless; use `fruitsnack_log` for the full 10 Hz capture.
 
 **Trace is off-screen or the axes stay at -10 to 10**
 

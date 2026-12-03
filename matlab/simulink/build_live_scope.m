@@ -15,9 +15,12 @@ function build_live_scope(portName, varargin)
 %       uint8 0xAA, uint8 0x55,
 %       single seconds, single temp_c, single setpoint_c, single duty
 %
-%   at 10 Hz.  The receiver scans for the AA 55 header, reads the 16-byte
-%   payload, and typecasts it to four singles.  ETX (0x03) is sent when the
-%   simulation stops, restoring the ASCII telemetry used by fruitsnack_log.
+%   at 10 Hz.  By default the model steps at 5 Hz and emits the latest frame
+%   each step, which keeps the scope window repainting smoothly; build with
+%   "SampleTime", 0.1 to plot the full 10 Hz stream.  The receiver scans for
+%   the AA 55 header, reads the 16-byte payload, and typecasts it to four
+%   singles.  ETX (0x03) is sent when the simulation stops, restoring the
+%   ASCII telemetry used by fruitsnack_log.
 %
 %   The scope window has two stacked displays: PV (process value) and SP
 %   (setpoint) share the top plot, and CV (controller value) has the bottom
@@ -33,7 +36,7 @@ end
 portName = char(portName);
 
 p = inputParser;
-p.addParameter('SampleTime', 0.1, @(x) isnumeric(x) && isscalar(x) && x > 0);
+p.addParameter('SampleTime', 0.2, @(x) isnumeric(x) && isscalar(x) && x > 0);
 p.addParameter('TimeSpan', 120, @(x) isnumeric(x) && isscalar(x) && x > 0);
 p.addParameter('Save', false, @(x) islogical(x) || isnumeric(x));
 p.parse(varargin{:});
@@ -140,7 +143,9 @@ end
 
 setIf([mdl '/Source'], {'Baud'}, '921600');
 setIf([mdl '/Source'], {'Timeout'}, '2');
-setIf([mdl '/Source'], {'SampleTime'}, num2str(dt));
+% The Source block has no SampleTime parameter (its dialog exposes only the
+% class properties), so the step rate comes from the solver FixedStep set
+% below; the block inherits it.
 
 add_block('simulink/Signal Routing/Demux', [mdl '/Demux'], ...
     'Position', [250 110 270 190], 'Outputs', '4');
@@ -157,7 +162,7 @@ add_block('simulink/Sinks/Scope', [mdl '/Scope'], ...
 set_param([mdl '/Scope'], 'NumInputPorts', '2');
 add_block('simulink/Sinks/To Workspace', [mdl '/Log'], ...
     'Position', [360 260 440 300], ...
-    'VariableName', 'fs_log', 'SaveFormat', 'Timeseries');
+    'VariableName', 'fs_log', 'SaveFormat', 'Timeseries', 'Decimation', '10');
 add_block('simulink/Sinks/Display', [mdl '/Latest'], ...
     'Position', [360 340 440 380]);
 
@@ -185,8 +190,9 @@ setIf([mdl '/Scope'], {'OpenAtSimulationStart'}, 'on');
 
 % Legends come from the signal names set above.  YLimits is applied before
 % AxesScaling because setting manual limits after Auto flips the scope back
-% to Manual.  The initial limits show the full expected range, then Auto fits
-% the arriving data without pressing Scale Y-axis Limits.
+% to Manual.  The initial limits show the expected ranges before data
+% arrives.  AxesScaling is a scope-level property (not per display), so both
+% displays auto-fit once frames flow.
 configureScope([mdl '/Scope'], {[0 300], [0 100]}, ...
     {'Temperature (C)', 'Duty (%)'}, {'PV & SP (C)', 'CV (%)'});
 
@@ -241,6 +247,8 @@ for i = 1:numel(yLimits)
     cfg.TimeUnits = 'Seconds';
 
     % Set this last: assigning YLimits after AxesScaling forces Manual mode.
+    % AxesScaling is scope-level, so the last display's write is the one
+    % that sticks; every display writes the same value here.
     cfg.AxesScaling = 'Auto';
 
     if ~strcmpi(cfg.AxesScaling, 'Auto')
